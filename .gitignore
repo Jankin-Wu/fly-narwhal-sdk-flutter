@@ -1,0 +1,20 @@
+# macOS / IDE
+.DS_Store
+.idea/
+*.iml
+.vscode/
+
+# Dart / Flutter
+.dart_tool/
+.packages
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+pubspec.lock
+
+# Demo
+example/.dart_tool/
+example/build/
+example/pubspec.lock
+example/macos/Flutter/ephemeral/
+example/macos/Pods/

@@ -1,0 +1,29 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: SDK dependencies
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Dev tests
+        run: flutter test --dart-define=FLY_SDK_MODE=dev
+      - name: Release tests
+        run: flutter test --dart-define=FLY_SDK_MODE=release
+      - name: Demo
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
