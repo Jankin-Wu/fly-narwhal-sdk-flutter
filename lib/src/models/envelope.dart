@@ -29,22 +29,3 @@ class SmartAnalysisResult {
     );
   }
 }
-
-/// fnOS media API envelope (`{code, msg, data}`).
-class FnEnvelope {
-  const FnEnvelope({this.code = 0, this.msg = '', this.data});
-
-  final int code;
-  final String msg;
-  final dynamic data;
-
-  bool get isSuccess => code == 0;
-
-  factory FnEnvelope.fromJson(Map<String, dynamic> json) {
-    return FnEnvelope(
-      code: readInt(json['code']),
-      msg: readString(json['msg']),
-      data: json['data'],
-    );
-  }
-}

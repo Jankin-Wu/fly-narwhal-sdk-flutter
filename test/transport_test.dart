@@ -39,7 +39,7 @@ void main() {
     final requests = <http.Request>[];
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: 'http://127.0.0.1:9',
+        serverBaseUrl: 'http://127.0.0.1:9',
         authCode: code,
         instanceId: instanceId,
         mode: SdkMode.dev,
@@ -61,7 +61,7 @@ void main() {
     final signer = FakeSigner('0123456789abcdef0123456789abcdef');
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: 'http://127.0.0.1:9',
+        serverBaseUrl: 'http://127.0.0.1:9',
         authCode: code,
         instanceId: instanceId,
         mode: SdkMode.release,
@@ -87,26 +87,22 @@ void main() {
     client.close();
   });
 
-  test('media requests use Authx and never Fnauth/Fnwb', () async {
+  test('non-FlyNarwhal paths are rejected', () async {
     final requests = <http.Request>[];
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: 'http://127.0.0.1:9',
+        serverBaseUrl: 'http://127.0.0.1:9',
         authCode: code,
-        token: 'test-token',
         mode: SdkMode.dev,
         httpClient: recordingClient(requests),
       ),
     );
 
-    await client.media.mediaDbList();
-    final request = requests.single;
-    expect(request.headers['Authx'], isNotNull);
-    expect(request.headers['Signx'], isNotNull);
-    expect(request.headers['Authorization'], 'test-token');
-    expect(request.headers['x-trim-client'], 'web');
-    expect(request.headers.containsKey('Fnauth'), isFalse);
-    expect(request.headers.containsKey('Fnwb'), isFalse);
+    await expectLater(
+      client.server.request('/v/api/v1/mediadb/list'),
+      throwsA(isA<FlyNarwhalException>()),
+    );
+    expect(requests, isEmpty);
     client.close();
   });
 
@@ -114,7 +110,7 @@ void main() {
     await expectLater(
       FlyNarwhalClient.create(
         SdkConfig(
-          baseUrl: 'http://127.0.0.1:9',
+          serverBaseUrl: 'http://127.0.0.1:9',
           authCode: code,
           mode: SdkMode.release,
           whiteboxPath: '/nonexistent/libfly_narwhal_wb.dylib',
@@ -128,7 +124,7 @@ void main() {
   test('missing FNK2 code fails /api requests with code 4101', () async {
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: 'http://127.0.0.1:9',
+        serverBaseUrl: 'http://127.0.0.1:9',
         mode: SdkMode.dev,
         httpClient: MockClient((request) async => http.Response('', 200)),
       ),
@@ -146,7 +142,7 @@ void main() {
     final vector = vectors['responseDecrypt'] as Map<String, dynamic>;
     final keyx = decodeBase64UrlNoPadding(vector['keyxBase64Url'] as String);
     final transport = Transport(
-      config: SdkConfig(baseUrl: 'http://127.0.0.1:9'),
+      config: SdkConfig(serverBaseUrl: 'http://127.0.0.1:9'),
       mode: SdkMode.dev,
       instanceId: instanceId,
       code: fnk2,
@@ -173,7 +169,7 @@ void main() {
   test('business errors map to typed exceptions', () async {
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: 'http://127.0.0.1:9',
+        serverBaseUrl: 'http://127.0.0.1:9',
         authCode: code,
         mode: SdkMode.dev,
         httpClient: MockClient(

@@ -1,9 +1,13 @@
 # flynarwhal_sdk
 
-飞鲸影视（FlyNarwhal / trim.media）服务端 SDK，Flutter / Dart 版本。
+飞鲸影视（FlyNarwhal）服务端 SDK，Flutter / Dart 版本。
 
 仓库地址：<https://github.com/Jankin-Wu/fly-narwhal-sdk-flutter>。仓库根目录就是包根目录，
 可以直接作为 git 依赖引用。
+
+本 SDK 只调用**用户自己的飞鲸影视服务端**的 `/api/**` 接口，不包含飞牛影视（fnOS）
+媒体接口，也不包含其 Authx / Signx 签名。所有请求使用 FNK2 授权码 + Fnauth 签名，
+release 模式额外携带由白盒程序生成的 Fnwb 构建证明。
 
 - 默认 **release** 编译；dev 必须显式指定。
 - release 需要白盒程序。仓库内置 macOS / Windows / Linux × arm64 / x64 六个架构，
@@ -77,8 +81,8 @@ import 'package:flynarwhal_sdk/flynarwhal_sdk.dart';
 
 final client = await FlyNarwhalClient.create(
   SdkConfig(
-    baseUrl: 'https://nas.local:5666', // 媒体 API 地址，运行时提供
-    authCode: 'FNK2_...',              // 授权码，运行时提供
+    serverBaseUrl: 'http://nas.local:5365', // 飞鲸服务端地址，运行时提供
+    authCode: 'FNK2_...',                    // 授权码，运行时提供
   ),
 );
 
@@ -86,17 +90,8 @@ print(await client.server.getVersion());
 client.close();
 ```
 
-`/api/**` 与媒体 API 不在同一 origin 时，再传 `serverBaseUrl`：
-
-```dart
-final client = await FlyNarwhalClient.create(
-  SdkConfig(
-    baseUrl: 'https://nas.local:5666',
-    serverBaseUrl: 'https://nas.local:5367',
-    authCode: const String.fromEnvironment('FLY_AUTH_CODE'),
-  ),
-);
-```
+`serverBaseUrl` 指向飞鲸影视服务端本身（不是 NAS 的飞牛影视媒体端口）。
+`authCode`、服务地址均由使用方在运行时提供。
 
 ## 主要 API
 
@@ -106,41 +101,31 @@ await client.server.getVersion();
 await client.server.activate(instanceLabel: 'my-app');
 await client.server.me();
 
-// 媒体库
-await client.media.login(username: 'user', password: 'secret');
-await client.media.userInfo();
-final libraries = await client.media.mediaDbList();
-final items = await client.media.itemList(
-  ItemListQuery(ancestorGuid: libraries.first.guid, pageSize: 20),
+// 智能分析
+await client.analysis.status(type: 'SEASON', guid: seasonGuid);
+await client.analysis.segments(episodeGuid);
+await client.analysis.hardwareAcceleration();
+await client.analysis.getSmartSkipConfig(userGuid: userGuid);
+await client.analysis.saveSmartSkipConfig(
+  userGuid: userGuid,
+  config: config,
 );
-final playInfo = await client.media.playInfo(
-  itemGuid: items.list.first.guid,
-  mediaGuid: libraries.first.guid,
-);
-final streams = await client.media.streamList(items.list.first.guid);
-final link = await client.media.playVideo(
-  PlayPlayRequest(
-    mediaGuid: streams!.videoStreams.first.mediaGuid,
-    videoGuid: streams.videoStreams.first.guid,
-    videoEncoder: 'h264',
-    resolution: streams.videoStreams.first.resolutionType,
-    bitrate: streams.videoStreams.first.bps,
-    audioGuid: streams.audioStreams.first.guid,
-  ),
-);
+
+// 弹幕（SSE）
+final danmaku = await client.danmu.getDanmaku(query);
 ```
 
-未包装的接口可以用通用请求，会自动带上认证与响应处理：
+未包装的 `/api/**` 接口可以用通用请求，会自动带上 Fnauth / Fnwb 签名与响应解密：
 
 ```dart
-final data = await client.media.request(
-  '/v/api/v1/media/db/list',
-  method: 'POST',
-  body: {'req': 'mediadb.list'},
+final data = await client.server.request(
+  '/api/analysis/thumbnails/status',
+  query: {'guid': ...},
 );
-final bytes = await client.media.requestBytes(
-  '/v/api/v1/sys/img',
-  query: {'url': '...'},
+
+final sprite = await client.server.requestBytes(
+  '/api/analysis/thumbnails/sprite',
+  query: {'guid': ..., 'index': 0, 'generation': 1},
 );
 ```
 

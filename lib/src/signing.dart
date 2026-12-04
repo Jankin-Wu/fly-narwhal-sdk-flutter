@@ -1,10 +1,4 @@
-import 'dart:convert';
-import 'dart:math';
-
-import 'constants.dart' show defaultApiKey, defaultApiSecret;
 import 'crypto.dart' as sdk_crypto;
-
-final Random _random = Random.secure();
 
 /// The canonical `dataJsonMd5` value the server recomputes:
 /// - JSON body when one is present (the exact bytes that are sent);
@@ -93,73 +87,3 @@ String buildFnwbMessage({
     fnauthSig,
   ].join('_');
 }
-
-class AuthxSignature {
-  const AuthxSignature({
-    required this.header,
-    required this.nonce,
-    required this.timestamp,
-    required this.dataJsonMd5,
-    required this.sign,
-  });
-
-  final String header;
-  final String nonce;
-  final String timestamp;
-  final String dataJsonMd5;
-  final String sign;
-}
-
-/// Builds the fnOS media Authx header.
-///
-/// `sign = MD5("<apiKey>_<path>_<nonce>_<timestamp>_<dataJsonMd5>_<apiSecret>")`.
-AuthxSignature generateAuthx(
-  String path, {
-  Map<String, dynamic>? query,
-  String? bodyText,
-  String apiKey = defaultApiKey,
-  String apiSecret = defaultApiSecret,
-  String? nonce,
-  String? timestamp,
-}) {
-  final resolvedNonce = nonce ?? _randomDigits();
-  final resolvedTs =
-      timestamp ?? DateTime.now().millisecondsSinceEpoch.toString();
-  final dataJsonMd5 = buildDataJsonMd5(query: query, bodyText: bodyText);
-  final sign = sdk_crypto.md5Hex([
-    apiKey,
-    path,
-    resolvedNonce,
-    resolvedTs,
-    dataJsonMd5,
-    apiSecret,
-  ].join('_'));
-  return AuthxSignature(
-    header: 'nonce=$resolvedNonce&timestamp=$resolvedTs&sign=$sign',
-    nonce: resolvedNonce,
-    timestamp: resolvedTs,
-    dataJsonMd5: dataJsonMd5,
-    sign: sign,
-  );
-}
-
-/// Signx binds the media Authx to the configured authorization code.
-String generateSignx({
-  required String path,
-  required AuthxSignature authx,
-  required String authCode,
-  Map<String, dynamic>? query,
-  String? bodyText,
-}) {
-  final dataJsonMd5 = buildDataJsonMd5(query: query, bodyText: bodyText);
-  return sdk_crypto.sha256Hex(utf8.encode([
-    authx.timestamp,
-    authx.nonce,
-    authx.sign,
-    dataJsonMd5,
-    path,
-    authCode,
-  ].join('_')));
-}
-
-String _randomDigits() => (100000 + _random.nextInt(900000)).toString();

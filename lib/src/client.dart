@@ -2,7 +2,6 @@ import 'package:http/http.dart' as http;
 
 import 'apis/analysis_api.dart';
 import 'apis/danmu_api.dart';
-import 'apis/media_api.dart';
 import 'apis/server_api.dart';
 import 'client_code.dart';
 import 'config.dart';
@@ -22,7 +21,6 @@ class FlyNarwhalClient {
     required Transport transport,
   })  : _transport = transport,
         server = ServerApi(transport),
-        media = MediaApi(transport),
         analysis = AnalysisApi(transport),
         danmu = DanmuApi(transport);
 
@@ -32,15 +30,8 @@ class FlyNarwhalClient {
 
   final Transport _transport;
   final ServerApi server;
-  final MediaApi media;
   final AnalysisApi analysis;
   final DanmuApi danmu;
-
-  String get token => _transport.token;
-  set token(String value) => _transport.token = value;
-
-  String get cookie => _transport.cookie;
-  set cookie(String value) => _transport.cookie = value;
 
   static Future<FlyNarwhalClient> create(SdkConfig config) async {
     final mode = config.effectiveMode;
@@ -68,8 +59,6 @@ class FlyNarwhalClient {
       code: code,
       signKey: signKey,
       signer: signer,
-      token: config.token,
-      cookie: config.cookie,
       client: config.httpClient ?? http.Client(),
     );
     return FlyNarwhalClient._(

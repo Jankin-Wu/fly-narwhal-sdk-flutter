@@ -21,7 +21,7 @@ void main() {
     final requests = <http.Request>[];
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: 'http://127.0.0.1:9',
+        serverBaseUrl: 'http://127.0.0.1:9',
         authCode: loadVectors()['fnk2']['code'] as String,
         mode: SdkMode.release,
         httpClient: MockClient((request) async {

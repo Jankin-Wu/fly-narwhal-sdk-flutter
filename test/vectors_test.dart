@@ -78,28 +78,6 @@ void main() {
     );
   });
 
-  test('Authx and Signx match the golden vectors', () {
-    final authx = vectors['authx'] as Map<String, dynamic>;
-    final query = Map<String, dynamic>.from(authx['query'] as Map);
-    final generated = generateAuthx(
-      authx['path'] as String,
-      query: query,
-      nonce: authx['nonce'] as String,
-      timestamp: authx['timestamp'] as String,
-    );
-    expect(generated.header, authx['header']);
-    expect(generated.dataJsonMd5, authx['dataJsonMd5']);
-    expect(
-      generateSignx(
-        path: authx['path'] as String,
-        authx: generated,
-        authCode: (vectors['fnk2'] as Map<String, dynamic>)['code'] as String,
-        query: query,
-      ),
-      authx['signx'],
-    );
-  });
-
   test('v2 response envelope decrypts to the golden plaintext', () async {
     final response = vectors['responseDecrypt'] as Map<String, dynamic>;
     final fnk2 = vectors['fnk2'] as Map<String, dynamic>;

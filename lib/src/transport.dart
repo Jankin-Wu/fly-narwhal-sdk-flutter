@@ -36,10 +36,10 @@ class SseEvent {
   final String data;
 }
 
-/// HTTP transport shared by every API wrapper.
+/// HTTP transport for the FlyNarwhal server's `/api/**` surface.
 ///
-/// It owns signing, the response envelope and SSE framing so the API classes
-/// stay thin.
+/// It owns FNK2/Fnauth signing, the optional Fnwb build proof, the response
+/// envelope and SSE framing so the API classes stay thin.
 class Transport {
   Transport({
     required this.config,
@@ -48,8 +48,6 @@ class Transport {
     required Fnk2Code? code,
     required List<int>? signKey,
     required WhiteboxSignerLike? signer,
-    this.token = '',
-    this.cookie = '',
     Uint8List? keyx,
     http.Client? client,
   })  : _code = code,
@@ -67,9 +65,6 @@ class Transport {
   final http.Client _client;
 
   final Uint8List keyx;
-
-  String token;
-  String cookie;
 
   void close() => _client.close();
 
@@ -177,7 +172,6 @@ class Transport {
 
     final status = response.statusCode;
     final headers = response.headers;
-    _noteAuthHeaders(headers);
     final bytes = await response.stream.toBytes();
     if (status < 200 || status >= 300) {
       _throwForStatus(status, bytes, path);
@@ -202,19 +196,7 @@ class Transport {
     }
 
     final decoded = _decodeJson(bytes, path);
-    if (path.startsWith(serverApiPrefix)) {
-      return await _decodeServerEnvelope(decoded, status, headers, path);
-    }
-    if (path.startsWith(mediaApiPrefix)) {
-      return _decodeMediaEnvelope(decoded, status, headers, path);
-    }
-    return ApiResponse(
-      statusCode: status,
-      code: 0,
-      message: '',
-      data: decoded,
-      headers: headers,
-    );
+    return await _decodeServerEnvelope(decoded, status, headers, path);
   }
 
   Future<http.Request> _buildRequest(
@@ -227,17 +209,15 @@ class Transport {
     if (!path.startsWith('/')) {
       throw FlyNarwhalException('API path must start with "/"', path: path);
     }
-    final isServerApi = path.startsWith(serverApiPrefix);
-    final isMediaApi = path.startsWith(mediaApiPrefix);
-    if (!isServerApi && !isMediaApi) {
+    if (!path.startsWith(serverApiPrefix)) {
       throw FlyNarwhalException(
-        'unsupported API path: $path',
+        'unsupported API path (only FlyNarwhal /api/** is supported): $path',
         path: path,
       );
     }
 
     final bodyText = body == null ? null : jsonEncode(body);
-    final uri = Uri.parse('${_originFor(path)}$path').replace(
+    final uri = Uri.parse('${config.serverBaseUrl}$path').replace(
       queryParameters: query?.map((key, value) => MapEntry(key, '$value')),
     );
 
@@ -248,21 +228,12 @@ class Transport {
     if (bodyText != null) {
       headers['Content-Type'] = 'application/json; charset=utf-8';
     }
-
-    if (isServerApi) {
-      headers.addAll(await _serverHeaders(
-        path: path,
-        method: method,
-        query: query,
-        bodyText: bodyText,
-      ));
-    } else {
-      headers.addAll(_mediaHeaders(
-        path: path,
-        query: query,
-        bodyText: bodyText,
-      ));
-    }
+    headers.addAll(await _serverHeaders(
+      path: path,
+      method: method,
+      query: query,
+      bodyText: bodyText,
+    ));
 
     final request = http.Request(method.toUpperCase(), uri);
     request.headers.addAll(headers);
@@ -270,13 +241,6 @@ class Transport {
       request.bodyBytes = utf8.encode(bodyText);
     }
     return request;
-  }
-
-  /// Origin used for a path. `/api/**` may point at a different server.
-  String _originFor(String path) {
-    return path.startsWith(serverApiPrefix)
-        ? config.serverBaseUrl
-        : config.baseUrl;
   }
 
   Future<Map<String, String>> _serverHeaders({
@@ -325,34 +289,6 @@ class Transport {
     if (clientVersion != null && clientVersion.isNotEmpty) {
       headers['X-Client-Version'] = clientVersion;
     }
-    if (token.isNotEmpty) headers['Authorization'] = token;
-    if (cookie.isNotEmpty) headers['Cookie'] = cookie;
-    return headers;
-  }
-
-  Map<String, String> _mediaHeaders({
-    required String path,
-    Map<String, dynamic>? query,
-    String? bodyText,
-  }) {
-    final authx = generateAuthx(path, query: query, bodyText: bodyText);
-    final headers = <String, String>{
-      'Authx': authx.header,
-      'x-trim-client': trimClient,
-      'x-trim-client-version': trimClientVersion,
-    };
-    final authCode = config.authCode.trim();
-    if (authCode.isNotEmpty) {
-      headers['Signx'] = generateSignx(
-        path: path,
-        authx: authx,
-        authCode: authCode,
-        query: query,
-        bodyText: bodyText,
-      );
-    }
-    if (token.isNotEmpty) headers['Authorization'] = token;
-    if (cookie.isNotEmpty) headers['Cookie'] = cookie;
     return headers;
   }
 
@@ -396,34 +332,6 @@ class Transport {
       code: result.code,
       message: result.msg,
       data: data,
-      headers: headers,
-    );
-  }
-
-  ApiResponse _decodeMediaEnvelope(
-    dynamic decoded,
-    int status,
-    Map<String, String> headers,
-    String path,
-  ) {
-    if (decoded is! Map) {
-      return ApiResponse(
-        statusCode: status,
-        code: 0,
-        message: '',
-        data: decoded,
-        headers: headers,
-      );
-    }
-    final envelope = FnEnvelope.fromJson(Map<String, dynamic>.from(decoded));
-    if (!envelope.isSuccess) {
-      _throwForCode(envelope.code, envelope.msg, path);
-    }
-    return ApiResponse(
-      statusCode: status,
-      code: envelope.code,
-      message: envelope.msg,
-      data: envelope.data,
       headers: headers,
     );
   }
@@ -486,17 +394,6 @@ class Transport {
       throw LegacyAuthDisabledException(resolved, path: path);
     }
     throw FlyNarwhalException(resolved, code: code, path: path);
-  }
-
-  void _noteAuthHeaders(Map<String, String> headers) {
-    final mode = headers['x-fn-auth-mode'] ?? headers['X-Fn-Auth-Mode'];
-    if (mode == 'legacy') {
-      config.onLegacyAuthMode?.call();
-    }
-    final status = headers['x-fn-auth-status'] ?? headers['X-Fn-Auth-Status'];
-    if (status != null) {
-      config.onLegacyAuthStatus?.call(int.tryParse(status));
-    }
   }
 
   ServerUnreachableException _networkError(Object error, String path) {

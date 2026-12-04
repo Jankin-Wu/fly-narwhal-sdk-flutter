@@ -28,13 +28,13 @@ class DemoPage extends StatefulWidget {
 }
 
 class _DemoPageState extends State<DemoPage> {
-  final _baseUrl = TextEditingController(text: 'http://127.0.0.1:5666');
+  final _serverUrl =
+      TextEditingController(text: 'http://127.0.0.1:5365');
   final _authCode = TextEditingController();
-  final _username = TextEditingController();
-  final _password = TextEditingController();
-  final _itemGuid = TextEditingController();
+  final _guid = TextEditingController();
   final _episodeGuid = TextEditingController();
-  final _searchQuery = TextEditingController();
+  final _requestPath = TextEditingController();
+  final _requestBody = TextEditingController();
 
   final List<String> _log = <String>[];
   FlyNarwhalClient? _client;
@@ -44,13 +44,12 @@ class _DemoPageState extends State<DemoPage> {
   void dispose() {
     _client?.close();
     for (final controller in <TextEditingController>[
-      _baseUrl,
+      _serverUrl,
       _authCode,
-      _username,
-      _password,
-      _itemGuid,
+      _guid,
       _episodeGuid,
-      _searchQuery,
+      _requestPath,
+      _requestBody,
     ]) {
       controller.dispose();
     }
@@ -62,9 +61,8 @@ class _DemoPageState extends State<DemoPage> {
     if (existing != null) return existing;
     final client = await FlyNarwhalClient.create(
       SdkConfig(
-        baseUrl: _baseUrl.text.trim(),
+        serverBaseUrl: _serverUrl.text.trim(),
         authCode: _authCode.text.trim(),
-        instanceId: null,
       ),
     );
     _client = client;
@@ -112,14 +110,12 @@ class _DemoPageState extends State<DemoPage> {
   Widget _field(
     TextEditingController controller,
     String label, {
-    bool obscure = false,
     double width = 260,
   }) {
     return SizedBox(
       width: width,
       child: TextField(
         controller: controller,
-        obscureText: obscure,
         decoration: InputDecoration(labelText: label, isDense: true),
       ),
     );
@@ -130,6 +126,12 @@ class _DemoPageState extends State<DemoPage> {
       onPressed: _busy ? null : onPressed,
       child: Text(label),
     );
+  }
+
+  Object? _parseRequestBody() {
+    final raw = _requestBody.text.trim();
+    if (raw.isEmpty) return null;
+    return jsonDecode(raw);
   }
 
   @override
@@ -152,10 +154,8 @@ class _DemoPageState extends State<DemoPage> {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _field(_baseUrl, 'Base URL', width: 300),
+                _field(_serverUrl, 'FlyNarwhal server URL', width: 320),
                 _field(_authCode, 'FNK2 auth code', width: 360),
-                _field(_username, 'Username'),
-                _field(_password, 'Password', obscure: true),
               ],
             ),
             const SizedBox(height: 16),
@@ -174,18 +174,11 @@ class _DemoPageState extends State<DemoPage> {
                 ),
                 _button('Me', () => _run('me', (c) => c.server.me())),
                 _button(
-                  'Login NAS',
+                  'Hardware acceleration',
                   () => _run(
-                    'login',
-                    (c) => c.media.login(
-                      username: _username.text.trim(),
-                      password: _password.text,
-                    ),
+                    'hardware-acceleration',
+                    (c) => c.analysis.hardwareAcceleration(),
                   ),
-                ),
-                _button(
-                  'Libraries',
-                  () => _run('libraries', (c) => c.media.mediaDbList()),
                 ),
               ],
             ),
@@ -195,28 +188,44 @@ class _DemoPageState extends State<DemoPage> {
               runSpacing: 12,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _field(_searchQuery, 'Search keyword', width: 220),
+                _field(_guid, 'Item / season guid', width: 320),
                 _button(
-                  'Search',
+                  'Analysis status',
                   () => _run(
-                    'search',
-                    (c) => c.media.search(_searchQuery.text.trim()),
+                    'analysis-status',
+                    (c) => c.analysis.status(
+                      type: 'SEASON',
+                      guid: _guid.text.trim(),
+                    ),
                   ),
                 ),
-                _field(_itemGuid, 'Item guid', width: 300),
-                _button(
-                  'Play info',
-                  () => _run(
-                    'play-info',
-                    (c) => c.media.playInfo(itemGuid: _itemGuid.text.trim()),
-                  ),
-                ),
-                _field(_episodeGuid, 'Episode guid', width: 300),
+                _field(_episodeGuid, 'Episode guid', width: 320),
                 _button(
                   'Segments',
                   () => _run(
                     'segments',
                     (c) => c.analysis.segments(_episodeGuid.text.trim()),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _field(_requestPath, 'Untyped /api path', width: 320),
+                _field(_requestBody, 'JSON body (optional)', width: 320),
+                _button(
+                  'Request',
+                  () => _run(
+                    'request',
+                    (c) => c.server.request(
+                      _requestPath.text.trim(),
+                      method: _requestBody.text.trim().isEmpty ? 'GET' : 'POST',
+                      body: _parseRequestBody(),
+                    ),
                   ),
                 ),
               ],

@@ -2,7 +2,7 @@
 ///
 /// ```dart
 /// final client = await FlyNarwhalClient.create(
-///   SdkConfig(baseUrl: 'https://nas.local:5666', authCode: 'FNK2_...'),
+///   SdkConfig(serverBaseUrl: 'https://nas.local:5365', authCode: 'FNK2_...'),
 /// );
 /// print(await client.server.getVersion());
 /// ```
@@ -10,7 +10,6 @@ library;
 
 export 'src/apis/analysis_api.dart';
 export 'src/apis/danmu_api.dart';
-export 'src/apis/media_api.dart';
 export 'src/apis/server_api.dart';
 export 'src/client.dart';
 export 'src/client_code.dart';
@@ -39,13 +38,10 @@ export 'src/instance_id.dart'
 export 'src/models/models.dart';
 export 'src/signing.dart'
     show
-        AuthxSignature,
         FnauthSignature,
         buildDataJsonMd5,
         buildFnwbMessage,
-        generateAuthx,
-        generateFnauth,
-        generateSignx;
+        generateFnauth;
 export 'src/transport.dart' show ApiResponse, SseEvent, Transport;
 export 'src/whitebox.dart'
     show FfiWhiteboxSigner, loadWhiteboxSigner;

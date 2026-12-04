@@ -45,37 +45,3 @@ class ClientCodeInfo {
     );
   }
 }
-
-class LoginResponse {
-  const LoginResponse({required this.token, required this.raw});
-
-  final String token;
-  final Map<String, dynamic> raw;
-
-  factory LoginResponse.fromJson(Map<String, dynamic> json) {
-    return LoginResponse(token: readString(json['token']), raw: json);
-  }
-}
-
-class UserInfo {
-  const UserInfo({
-    required this.guid,
-    required this.username,
-    required this.isAdmin,
-    required this.raw,
-  });
-
-  final String guid;
-  final String username;
-  final int isAdmin;
-  final Map<String, dynamic> raw;
-
-  factory UserInfo.fromJson(Map<String, dynamic> json) {
-    return UserInfo(
-      guid: readString(json['guid']),
-      username: readString(json['username']),
-      isAdmin: readInt(json['is_admin']),
-      raw: json,
-    );
-  }
-}
