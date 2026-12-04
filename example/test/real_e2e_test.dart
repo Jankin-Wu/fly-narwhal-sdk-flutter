@@ -140,16 +140,26 @@ Future<void> _exerciseThumbnailScan(FlyNarwhalClient client) async {
       reason: 'the deliberately missing scan dir must be reported',
     );
   } finally {
-    final restored = await client.analysis.saveThumbnailScanConfig(
-      ThumbnailScanConfigRequest(
-        enabled: original.enabled,
-        cron: original.cron,
-        dirs: original.dirs,
-      ),
-    );
-    // ignore: avoid_print
-    print('scan-restore enabled=${restored.enabled} cron="${restored.cron}" '
-        'dirs=${restored.dirs}');
+    final originalCron = original.cron.trim();
+    if (originalCron.isEmpty) {
+      // The server now rejects an empty cron on every save. When the original
+      // config has no cron there is no way to restore it verbatim, so skip the
+      // restore rather than failing the whole E2E in this finally block.
+      // ignore: avoid_print
+      print('scan-restore skipped: original cron is empty and the server '
+          'rejects an empty cron');
+    } else {
+      final restored = await client.analysis.saveThumbnailScanConfig(
+        ThumbnailScanConfigRequest(
+          enabled: original.enabled,
+          cron: original.cron,
+          dirs: original.dirs,
+        ),
+      );
+      // ignore: avoid_print
+      print('scan-restore enabled=${restored.enabled} cron="${restored.cron}" '
+          'dirs=${restored.dirs}');
+    }
   }
 }
 
