@@ -1,0 +1,22 @@
+PODS:
+  - FlutterMacOS (1.0.0)
+  - flynarwhal_sdk (0.1.0):
+    - FlutterMacOS
+
+DEPENDENCIES:
+  - FlutterMacOS (from `Flutter/ephemeral`)
+  - flynarwhal_sdk (from `Flutter/ephemeral/.symlinks/plugins/flynarwhal_sdk/macos`)
+
+EXTERNAL SOURCES:
+  FlutterMacOS:
+    :path: Flutter/ephemeral
+  flynarwhal_sdk:
+    :path: Flutter/ephemeral/.symlinks/plugins/flynarwhal_sdk/macos
+
+SPEC CHECKSUMS:
+  FlutterMacOS: d0db08ddef1a9af05a5ec4b724367152bb0500b1
+  flynarwhal_sdk: dccc01fe2c653a0890df7e7cfb415f7512bc9ece
+
+PODFILE CHECKSUM: 54d867c82ac51cbd61b565781b9fada492027009
+
+COCOAPODS: 1.17.0

@@ -12,9 +12,10 @@ void main() {
   const compiledMode =
       String.fromEnvironment('FLY_SDK_MODE', defaultValue: 'release');
 
-  test('release asset signer loads and produces a real Fnwb header', () async {
+  test('release white-box signer loads and produces a real Fnwb header',
+      () async {
     if (compiledMode != 'release') {
-      // CI runs dev; the release asset bundle only exists in release builds.
+      // CI runs dev; release only loads the white-box library.
       return;
     }
     final requests = <http.Request>[];

@@ -48,4 +48,4 @@ export 'src/signing.dart'
         generateSignx;
 export 'src/transport.dart' show ApiResponse, SseEvent, Transport;
 export 'src/whitebox.dart'
-    show FfiWhiteboxSigner, WhiteboxManifest, loadWhiteboxSigner;
+    show FfiWhiteboxSigner, loadWhiteboxSigner;

@@ -22,11 +22,11 @@ dev_dependencies:
   flutter_lints: ^5.0.0
 
 flutter:
-  assets:
-    - assets/whitebox/manifest.json
-    - assets/whitebox/darwin-arm64/
-    - assets/whitebox/darwin-x64/
-    - assets/whitebox/linux-arm64/
-    - assets/whitebox/linux-x64/
-    - assets/whitebox/windows-arm64/
-    - assets/whitebox/windows-x64/
+  plugin:
+    platforms:
+      macos:
+        ffiPlugin: true
+      windows:
+        ffiPlugin: true
+      linux:
+        ffiPlugin: true

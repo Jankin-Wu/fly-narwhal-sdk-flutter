@@ -6,8 +6,8 @@
 可以直接作为 git 依赖引用。
 
 - 默认 **release** 编译；dev 必须显式指定。
-- release 需要白盒程序。仓库已内置 macOS / Windows / Linux × arm64 / x64 六个架构，
-  运行时自动选用当前平台对应的那一个，无需额外下载或准备步骤。
+- release 需要白盒程序。仓库内置 macOS / Windows / Linux × arm64 / x64 六个架构，
+  构建时按目标平台自动只打包需要的那一个，无需额外下载或手动准备。
 - dev 不加载白盒程序，其余行为与 release 相同。
 - release 仅支持 macOS / Windows / Linux 桌面；Android / iOS / Web 请使用 dev 模式，
   或通过 `SdkConfig.whiteboxPath` 指定平台兼容的库。
@@ -46,15 +46,29 @@ flutter run -d macos --dart-define=FLY_SDK_MODE=dev
 
 ## 架构
 
-白盒库按宿主自动选择，通常无需手动指定：
+白盒库按**构建目标平台**自动选择并打包，宿主平台只作为推断兜底：
 
-```
-macOS → darwin   Windows → windows   Linux → linux
-arm64/aarch64 → arm64   x64/amd64 → x64
+| 构建目标 | 打包的白盒 |
+|---|---|
+| macOS | `darwin`（Flutter 默认构建 arm64 + x86_64 通用应用，框架同时包含两个切片） |
+| Windows | `windows-x64` 或 `windows-arm64`，跟随构建目标 |
+| Linux | `linux-x64` 或 `linux-arm64`，跟随构建目标 |
+
+通常不需要手动指定。交叉编译或特殊场景可以覆盖：
+
+```bash
+FLY_SDK_WB_ARCH=arm64 flutter build windows
+FLY_SDK_WB_ARCH=arm64 flutter build linux
+FLY_SDK_WB_OS=linux FLY_SDK_WB_ARCH=arm64 flutter build linux
 ```
 
-如需覆盖（例如命令行工具或特殊构建），可在初始化时传入 `SdkConfig.whiteboxPath`
-直接指向要加载的库文件；否则使用包内与当前平台匹配的库。
+`FLY_SDK_WB_ARCH` / `FLY_SDK_WB_OS` 的优先级高于自动推断。修改后建议先
+`flutter clean` 再构建，确保构建系统重新选择库。
+
+macOS 会自动跟随应用的 `ARCHS`：通用构建（Flutter 默认）打包 arm64 + x86_64 两个切片，
+单架构构建只打包对应切片。通常不需要设置 `FLY_SDK_WB_ARCH`；如需强制指定，也可以显式设置。
+
+如需完全自定义加载路径，可在初始化时传入 `SdkConfig.whiteboxPath`。
 
 ## 初始化
 

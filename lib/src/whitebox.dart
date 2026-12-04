@@ -1,8 +1,5 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-
-import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 
 import 'config.dart';
 import 'errors.dart';
@@ -11,94 +8,62 @@ import 'whitebox_ffi.dart';
 
 export 'whitebox_ffi.dart' show FfiWhiteboxSigner, openWhiteboxSignerFromPath;
 
-/// Entry for one platform in the bundled white-box manifest.
-class WhiteboxLibraryEntry {
-  const WhiteboxLibraryEntry({
-    required this.file,
-    this.sha256,
-    this.size,
-  });
+/// Candidate locations of the white-box library bundled into a desktop app.
+///
+/// The native plugin copies the library for the build target into the app
+/// bundle; these are the standard locations for each desktop platform.
+List<String> bundledWhiteboxPaths({String? executablePath}) {
+  final executable = executablePath ?? Platform.resolvedExecutable;
+  final executableDirectory = File(executable).parent.path;
+  final separator = Platform.pathSeparator;
 
-  final String file;
-  final String? sha256;
-  final int? size;
-
-  factory WhiteboxLibraryEntry.fromJson(Map<String, dynamic> json) {
-    return WhiteboxLibraryEntry(
-      file: json['file']?.toString() ?? '',
-      sha256: json['sha256']?.toString(),
-      size: json['size'] is num ? (json['size'] as num).toInt() : null,
-    );
+  if (Platform.isMacOS) {
+    final frameworks = <String>[
+      executableDirectory,
+      '..',
+      'Frameworks',
+    ].join(separator);
+    return <String>[
+      <String>[
+        frameworks,
+        'fnwb.framework',
+        'Versions',
+        'A',
+        'fnwb',
+      ].join(separator),
+      <String>[frameworks, 'fnwb.framework', 'fnwb'].join(separator),
+      <String>[executableDirectory, 'libfly_narwhal_wb.dylib'].join(separator),
+    ];
   }
-}
-
-/// Manifest shipped with the package: one library per supported target.
-class WhiteboxManifest {
-  const WhiteboxManifest({
-    required this.abiVersion,
-    required this.libraries,
-  });
-
-  final int abiVersion;
-  final Map<String, WhiteboxLibraryEntry> libraries;
-
-  WhiteboxLibraryEntry? entryFor(String target) => libraries[target];
-
-  factory WhiteboxManifest.fromJson(Map<String, dynamic> json) {
-    final raw = json['libraries'];
-    final libraries = <String, WhiteboxLibraryEntry>{};
-    if (raw is Map) {
-      for (final entry in raw.entries) {
-        final value = entry.value;
-        if (value is Map) {
-          libraries[entry.key.toString()] = WhiteboxLibraryEntry.fromJson(
-            Map<String, dynamic>.from(value),
-          );
-        }
-      }
-    }
-    return WhiteboxManifest(
-      abiVersion: json['abiVersion'] is num
-          ? (json['abiVersion'] as num).toInt()
-          : FfiWhiteboxSigner.abiVersion,
-      libraries: libraries,
-    );
+  if (Platform.isWindows) {
+    return <String>[
+      <String>[executableDirectory, 'fly_narwhal_wb.dll'].join(separator),
+    ];
   }
-
-  static Future<WhiteboxManifest?> tryLoad(
-    AssetBundle bundle, {
-    String packageName = 'flynarwhal_sdk',
-  }) async {
-    for (final key in <String>[
-      'packages/$packageName/assets/whitebox/manifest.json',
-      'assets/whitebox/manifest.json',
-    ]) {
-      try {
-        final data = await bundle.load(key);
-        final decoded = jsonDecode(utf8.decode(data.buffer.asUint8List()));
-        if (decoded is Map) {
-          return WhiteboxManifest.fromJson(Map<String, dynamic>.from(decoded));
-        }
-      } catch (_) {
-        // Try the next asset key.
-      }
-    }
-    return null;
+  if (Platform.isLinux) {
+    return <String>[
+      <String>[executableDirectory, 'lib', 'libfly_narwhal_wb.so']
+          .join(separator),
+      <String>[executableDirectory, 'libfly_narwhal_wb.so'].join(separator),
+    ];
   }
+  return const <String>[];
 }
 
 /// Loads the white-box signer for release builds.
 ///
 /// Preference order:
-/// 1. explicit [path] (desktop bundle / tests);
-/// 2. the bundled library matching the current process target.
+/// 1. explicit [path];
+/// 2. the library bundled for the current desktop target;
+/// 3. the package's `whitebox/<target>/` directory (available to tests and
+///    command-line tools, not to a packaged app).
 ///
 /// In dev mode this returns null and no library is opened.
 Future<WhiteboxSignerLike?> loadWhiteboxSigner({
   required SdkMode mode,
   String? path,
-  AssetBundle? bundle,
-  String packageName = 'flynarwhal_sdk',
+  String? executablePath,
+  String? packageRoot,
 }) async {
   if (mode == SdkMode.dev) return null;
 
@@ -112,56 +77,84 @@ Future<WhiteboxSignerLike?> loadWhiteboxSigner({
     return FfiWhiteboxSigner.open(file.path);
   }
 
-  final assetBundle = bundle ?? rootBundle;
-  final manifest = await WhiteboxManifest.tryLoad(
-    assetBundle,
-    packageName: packageName,
-  );
-  if (manifest == null) {
-    throw const WhiteboxUnavailableException(
-      'release build but the bundled white-box manifest is missing; '
-      'use FLY_SDK_MODE=dev or pass SdkConfig.whiteboxPath',
-    );
-  }
-  if (manifest.abiVersion != FfiWhiteboxSigner.abiVersion) {
-    throw WhiteboxUnavailableException(
-      'bundled white-box ABI ${manifest.abiVersion} does not match '
-      '${FfiWhiteboxSigner.abiVersion}',
-    );
-  }
-
-  final target = resolveWhiteboxTarget();
-  final entry = manifest.entryFor(target);
-  if (entry == null || entry.file.isEmpty) {
-    throw WhiteboxUnavailableException(
-      'release build but no white-box library is bundled for $target; '
-      'release supports macOS, Windows and Linux desktop. Use FLY_SDK_MODE=dev '
-      'or pass SdkConfig.whiteboxPath on other platforms.',
-    );
-  }
-
-  final libName = whiteboxLibraryName(target);
-  Uint8List? bytes;
-  for (final key in <String>[
-    'packages/$packageName/assets/whitebox/${entry.file}',
-    'assets/whitebox/${entry.file}',
-  ]) {
-    try {
-      final data = await assetBundle.load(key);
-      bytes = data.buffer.asUint8List();
-      break;
-    } catch (_) {
-      // Try the next asset key.
+  for (final candidate in bundledWhiteboxPaths(
+    executablePath: executablePath,
+  )) {
+    if (File(candidate).existsSync()) {
+      return FfiWhiteboxSigner.open(candidate);
     }
   }
-  if (bytes == null) {
-    throw WhiteboxUnavailableException(
-      'bundled white-box asset ${entry.file} could not be loaded',
-    );
+
+  final fromPackage = await _packageSourceLibrary(packageRoot: packageRoot);
+  if (fromPackage != null) {
+    return FfiWhiteboxSigner.open(fromPackage);
   }
 
-  final directory = Directory.systemTemp.createTempSync('flynarwhal_wb_');
-  final file = File('${directory.path}${Platform.pathSeparator}$libName');
-  await file.writeAsBytes(bytes, flush: true);
-  return FfiWhiteboxSigner.open(file.path);
+  final target = _targetFromEnvironment();
+  throw WhiteboxUnavailableException(
+    'release build but no white-box library is bundled for $target; '
+    'release supports macOS, Windows and Linux desktop. Use FLY_SDK_MODE=dev '
+    'or pass SdkConfig.whiteboxPath on other platforms.',
+  );
+}
+
+String _targetFromEnvironment() {
+  final environment = Platform.environment;
+  return resolveWhiteboxTarget(
+    os: environment['FLY_SDK_WB_OS'],
+    arch: environment['FLY_SDK_WB_ARCH'],
+  );
+}
+
+Future<String?> _packageSourceLibrary({String? packageRoot}) async {
+  final root = packageRoot ?? _packageRootFromPackageConfig();
+  if (root == null || root.isEmpty) return null;
+
+  final target = _targetFromEnvironment();
+  final file = File(<String>[
+    root,
+    'whitebox',
+    target,
+    whiteboxLibraryName(target),
+  ].join(Platform.pathSeparator));
+  return file.existsSync() ? file.path : null;
+}
+
+/// Locates this package's source directory through the nearest
+/// `.dart_tool/package_config.json`. Available to tests and command-line tools;
+/// a packaged app has no package config and falls back to the bundled library.
+String? _packageRootFromPackageConfig() {
+  var directory = Directory.current;
+  for (var depth = 0; depth < 16; depth++) {
+    final config = File(<String>[
+      directory.path,
+      '.dart_tool',
+      'package_config.json',
+    ].join(Platform.pathSeparator));
+    if (config.existsSync()) {
+      try {
+        final decoded = jsonDecode(config.readAsStringSync());
+        final packages = decoded is Map ? decoded['packages'] : null;
+        if (packages is List) {
+          for (final entry in packages) {
+            if (entry is Map && entry['name'] == 'flynarwhal_sdk') {
+              final rootUri = entry['rootUri']?.toString();
+              if (rootUri != null && rootUri.isNotEmpty) {
+                final resolved = config.uri.resolve(rootUri);
+                if (resolved.scheme == 'file') {
+                  return Directory.fromUri(resolved).path;
+                }
+              }
+            }
+          }
+        }
+      } catch (_) {
+        // Ignore malformed package configs and keep walking up.
+      }
+    }
+    final parent = directory.parent;
+    if (parent.path == directory.path) break;
+    directory = parent;
+  }
+  return null;
 }

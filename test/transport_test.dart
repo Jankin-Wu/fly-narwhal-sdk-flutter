@@ -110,13 +110,14 @@ void main() {
     client.close();
   });
 
-  test('release mode fails when no white-box signer is available', () async {
+  test('release mode fails when the white-box library is missing', () async {
     await expectLater(
       FlyNarwhalClient.create(
         SdkConfig(
           baseUrl: 'http://127.0.0.1:9',
           authCode: code,
           mode: SdkMode.release,
+          whiteboxPath: '/nonexistent/libfly_narwhal_wb.dylib',
           httpClient: MockClient((request) async => http.Response('', 200)),
         ),
       ),
