@@ -8,6 +8,7 @@
 /// ```
 library;
 
+export 'src/analysis_watcher.dart';
 export 'src/apis/analysis_api.dart';
 export 'src/apis/danmu_api.dart';
 export 'src/apis/server_api.dart';
@@ -16,6 +17,7 @@ export 'src/client_code.dart';
 export 'src/config.dart';
 export 'src/constants.dart' show sdkVersion;
 export 'src/cron.dart';
+export 'src/danmaku_selection.dart';
 export 'src/crypto.dart'
     show
         decodeBase64UrlNoPadding,
@@ -29,6 +31,7 @@ export 'src/crypto.dart'
         randomHex,
         sha256Hex;
 export 'src/endpoints.dart';
+export 'src/error_classifier.dart';
 export 'src/errors.dart';
 export 'src/instance_id.dart'
     show

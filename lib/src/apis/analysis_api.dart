@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../analysis_watcher.dart';
 import '../endpoints.dart';
 import '../models/analysis.dart';
 import '../models/json_utils.dart';
@@ -8,7 +9,7 @@ import '../thumbnail_preview.dart';
 import '../transport.dart';
 
 /// `/api/analysis/**` wrappers.
-class AnalysisApi implements ThumbnailPreviewSource {
+class AnalysisApi implements ThumbnailPreviewSource, AnalysisWatcherSource {
   AnalysisApi(this._transport);
 
   final Transport _transport;
@@ -28,6 +29,7 @@ class AnalysisApi implements ThumbnailPreviewSource {
     );
   }
 
+  @override
   Future<AnalysisStatus> status({
     String type = 'SEASON',
     required String guid,
@@ -39,6 +41,7 @@ class AnalysisApi implements ThumbnailPreviewSource {
     return AnalysisStatus.fromString(data?.toString());
   }
 
+  @override
   Future<EpisodeSegments> segments(String episodeGuid) async {
     final data = await _transport.get(
       ServerEndpoints.segments,

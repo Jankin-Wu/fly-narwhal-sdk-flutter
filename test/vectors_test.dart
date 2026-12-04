@@ -146,6 +146,45 @@ void main() {
     }
   });
 
+  test('danmaku selection matches the cross-language golden vectors', () {
+    for (final raw in vectors['danmakuSelection'] as List<dynamic>) {
+      final c = raw as Map<String, dynamic>;
+      final payload = <String, List<Danmaku>>{};
+      (c['payload'] as Map<String, dynamic>).forEach((key, value) {
+        payload[key] = (value as List<dynamic>)
+            .map((item) => Danmaku.fromJson(
+                  Map<String, dynamic>.from(item as Map),
+                ))
+            .toList(growable: false);
+      });
+      final selection = selectDanmaku(
+        payload,
+        episodeNumber: c['episodeNumber'] as int,
+        allowLegacyKeyFallback: c['allowLegacyKeyFallback'] as bool? ?? false,
+      );
+      final expected = c['expected'] as Map<String, dynamic>;
+      final reason = 'danmaku selection mismatch for ${c['name']}';
+      expect(selection.key, expected['key'], reason: reason);
+      expect(
+        selection.usedLegacyFallback,
+        expected['usedLegacyFallback'],
+        reason: reason,
+      );
+      final expectedItems =
+          (expected['items'] as List<dynamic>).cast<Map<String, dynamic>>();
+      expect(
+        selection.items.map((danmaku) => danmaku.text).toList(),
+        expectedItems.map((item) => item['text']).toList(),
+        reason: reason,
+      );
+      expect(
+        selection.items.map((danmaku) => danmaku.time).toList(),
+        expectedItems.map((item) => (item['time'] as num).toDouble()).toList(),
+        reason: reason,
+      );
+    }
+  });
+
   test('v2 response envelope decrypts to the golden plaintext', () async {
     final response = vectors['responseDecrypt'] as Map<String, dynamic>;
     final fnk2 = vectors['fnk2'] as Map<String, dynamic>;
