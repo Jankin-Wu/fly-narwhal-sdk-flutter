@@ -109,6 +109,43 @@ void main() {
     }
   });
 
+  test('thumbnail frame mapping matches the cross-language golden vectors', () {
+    for (final raw in vectors['thumbnailFrame'] as List<dynamic>) {
+      final c = raw as Map<String, dynamic>;
+      final status = ThumbnailStatus.fromJson({
+        'guid': 'vector',
+        'status': 'COMPLETED',
+        'stale': c['stale'] ?? false,
+        'intervalMs': c['intervalMs'],
+        'thumbWidth': c['thumbWidth'],
+        'thumbHeight': c['thumbHeight'],
+        'tileCols': c['tileCols'],
+        'tileRows': c['tileRows'],
+        'sheetCount': c['sheetCount'],
+        'durationMs': c['durationMs'],
+        'generation': c['generation'],
+      });
+      final frame = ThumbnailLayout.frameAt(
+        status,
+        c['timestampMs'] as int,
+      );
+      final reason = 'frame mapping mismatch for ${c['name']}';
+      if (c['frameIdx'] == null) {
+        expect(frame, isNull, reason: reason);
+        continue;
+      }
+      expect(frame, isNotNull, reason: reason);
+      expect(frame!.frameIndex, c['frameIdx'], reason: reason);
+      expect(frame.sheetIndex, c['sheet'], reason: reason);
+      expect(frame.col, c['col'], reason: reason);
+      expect(frame.row, c['row'], reason: reason);
+      expect(frame.x, c['x'], reason: reason);
+      expect(frame.y, c['y'], reason: reason);
+      expect(frame.width, c['w'], reason: reason);
+      expect(frame.height, c['h'], reason: reason);
+    }
+  });
+
   test('v2 response envelope decrypts to the golden plaintext', () async {
     final response = vectors['responseDecrypt'] as Map<String, dynamic>;
     final fnk2 = vectors['fnk2'] as Map<String, dynamic>;

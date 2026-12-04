@@ -37,6 +37,7 @@ export 'src/instance_id.dart'
         resolveInstanceIdEnvironment,
         resolveWhiteboxTarget;
 export 'src/models/models.dart';
+export 'src/thumbnail_preview.dart';
 export 'src/signing.dart'
     show
         FnauthSignature,

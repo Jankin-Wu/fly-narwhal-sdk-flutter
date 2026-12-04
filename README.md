@@ -161,6 +161,36 @@ await client.danmu.setDandanPreferred(officialPreferred: true);
 final probe = await client.danmu.testDandanAccount(source.dandanAccount);
 ```
 
+## 缩略图预览
+
+`client.thumbnailPreview` 内置生成触发、轮询、时间戳定位、sprite 拉取与裁剪、磁盘和内存缓存，调用方只需给出 media guid、文件路径和时间戳：
+
+```dart
+final png = await client.thumbnailPreview.getThumbnail(
+  guid: itemGuid,
+  filePath: mediaPath,
+  timestampMs: 65 * 1000,
+);
+if (png != null) {
+  // 该时间点的 PNG 字节。
+}
+```
+
+取不到时返回 `null`，不会抛出异常；传 `throwOnUnavailable: true` 可改为抛 `ThumbnailPreviewUnavailableException`。
+
+```dart
+await client.thumbnailPreview.prefetch(
+  guid: itemGuid,
+  filePath: mediaPath,
+  timestampMs: 65 * 1000,
+);
+client.thumbnailPreview.invalidate(guid: itemGuid);
+await client.thumbnailPreview.clearCache(guid: itemGuid);
+```
+
+默认轮询 1 秒、最长等待 60 秒、磁盘缓存上限 500MB、内存保留 4 张解码后的 sheet。需要调整时可直接构造
+`ThumbnailPreviewService(client.analysis, config: ThumbnailPreviewConfig(...))`。
+
 未包装的 `/api/**` 接口可以用通用请求，会自动带上 Fnauth / Fnwb 签名与响应解密：
 
 ```dart

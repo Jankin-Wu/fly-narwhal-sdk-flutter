@@ -6,6 +6,7 @@ import 'apis/server_api.dart';
 import 'client_code.dart';
 import 'config.dart';
 import 'instance_id.dart';
+import 'thumbnail_preview.dart';
 import 'transport.dart';
 import 'whitebox.dart';
 
@@ -32,6 +33,12 @@ class FlyNarwhalClient {
   final ServerApi server;
   final AnalysisApi analysis;
   final DanmuApi danmu;
+
+  ThumbnailPreviewService? _thumbnailPreview;
+
+  /// Ready-to-use timestamp thumbnails. Created on first access.
+  ThumbnailPreviewService get thumbnailPreview =>
+      _thumbnailPreview ??= ThumbnailPreviewService(analysis);
 
   static Future<FlyNarwhalClient> create(SdkConfig config) async {
     final mode = config.effectiveMode;
@@ -69,5 +76,9 @@ class FlyNarwhalClient {
     );
   }
 
-  void close() => _transport.close();
+  void close() {
+    _thumbnailPreview?.dispose();
+    _thumbnailPreview = null;
+    _transport.close();
+  }
 }
