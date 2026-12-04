@@ -28,11 +28,18 @@ class DemoPage extends StatefulWidget {
 }
 
 class _DemoPageState extends State<DemoPage> {
-  final _serverUrl =
-      TextEditingController(text: 'http://127.0.0.1:5365');
+  final _serverUrl = TextEditingController(text: 'http://127.0.0.1:5365');
   final _authCode = TextEditingController();
   final _guid = TextEditingController();
   final _episodeGuid = TextEditingController();
+  final _mediaGuid = TextEditingController();
+  final _mediaPath = TextEditingController();
+  final _scanDir = TextEditingController(text: '/tmp/flynarwhal-sdk-demo');
+  final _cron = TextEditingController(text: '0 0 3 * * ?');
+  final _runId = TextEditingController();
+  final _updateUrl = TextEditingController(
+    text: 'http://127.0.0.1:1/flynarwhal-sdk-demo.bin',
+  );
   final _requestPath = TextEditingController();
   final _requestBody = TextEditingController();
 
@@ -48,6 +55,12 @@ class _DemoPageState extends State<DemoPage> {
       _authCode,
       _guid,
       _episodeGuid,
+      _mediaGuid,
+      _mediaPath,
+      _scanDir,
+      _cron,
+      _runId,
+      _updateUrl,
       _requestPath,
       _requestBody,
     ]) {
@@ -206,6 +219,229 @@ class _DemoPageState extends State<DemoPage> {
                     'segments',
                     (c) => c.analysis.segments(_episodeGuid.text.trim()),
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _field(_mediaGuid, 'Thumbnail media guid', width: 320),
+                _field(_mediaPath, 'Thumbnail media path', width: 420),
+                _button(
+                  'Thumbnail generate',
+                  () => _run(
+                    'thumbnail-generate',
+                    (c) => c.analysis.generateThumbnails(
+                      ThumbnailGenerateRequest(
+                        guid: _mediaGuid.text.trim(),
+                        filePath: _mediaPath.text.trim(),
+                      ),
+                    ),
+                  ),
+                ),
+                _button(
+                  'Thumbnail status',
+                  () => _run(
+                    'thumbnail-status',
+                    (c) => c.analysis.thumbnailStatus(
+                      guid: _mediaGuid.text.trim(),
+                      filePath: _mediaPath.text.trim(),
+                    ),
+                  ),
+                ),
+                _button(
+                  'Thumbnail sprite',
+                  () => _run('thumbnail-sprite', (c) async {
+                    final status = await c.analysis.thumbnailStatus(
+                      guid: _mediaGuid.text.trim(),
+                      filePath: _mediaPath.text.trim(),
+                    );
+                    final generation = status.generation;
+                    if (!status.isCompleted || generation == null) {
+                      return <String, Object?>{
+                        'status': status.status,
+                        'note': 'no completed generation to fetch',
+                      };
+                    }
+                    final bytes = await c.analysis.thumbnailSprite(
+                      guid: _mediaGuid.text.trim(),
+                      index: 0,
+                      generation: generation,
+                    );
+                    return <String, Object?>{
+                      'status': status.status,
+                      'generation': generation,
+                      'sheetCount': status.sheetCount,
+                      'spriteBytes': bytes.length,
+                      'firstBytes': bytes.take(4).toList(),
+                    };
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _field(_scanDir, 'Scan test dir', width: 280),
+                _field(_cron, 'Scan cron', width: 220),
+                _field(_runId, 'Scan run id', width: 140),
+                _button(
+                  'Scan config',
+                  () => _run(
+                    'scan-config',
+                    (c) => c.analysis.getThumbnailScanConfig(),
+                  ),
+                ),
+                _button(
+                  'Cron preview',
+                  () => _run(
+                    'scan-cron-preview',
+                    (c) => c.analysis.previewThumbnailCron(
+                      ThumbnailCronPreviewRequest(
+                          cron: _cron.text.trim(), count: 3),
+                    ),
+                  ),
+                ),
+                _button(
+                  'Scan save',
+                  () => _run(
+                    'scan-save',
+                    (c) => c.analysis.saveThumbnailScanConfig(
+                      ThumbnailScanConfigRequest(
+                        enabled: false,
+                        cron: _cron.text.trim(),
+                        dirs: <String>[_scanDir.text.trim()],
+                      ),
+                    ),
+                  ),
+                ),
+                _button(
+                  'Scan trigger',
+                  () => _run(
+                    'scan-trigger',
+                    (c) => c.analysis.triggerThumbnailScan(),
+                  ),
+                ),
+                _button(
+                  'Scan run',
+                  () => _run(
+                    'scan-run',
+                    (c) => c.analysis.thumbnailScanRun(
+                      int.tryParse(_runId.text.trim()) ?? 0,
+                    ),
+                  ),
+                ),
+                _button(
+                  'Scan failures',
+                  () => _run(
+                    'scan-failures',
+                    (c) => c.analysis.thumbnailScanRunFailures(
+                      int.tryParse(_runId.text.trim()) ?? 0,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _button(
+                  'Danmu source config',
+                  () => _run(
+                    'danmu-config',
+                    (c) => c.danmu.getSourceConfig(),
+                  ),
+                ),
+                _button(
+                  'Danmu relay save',
+                  () => _run('danmu-relay-save', (c) async {
+                    final config = await c.danmu.getSourceConfig();
+                    await c.danmu.saveDandanRelay(config.dandan);
+                    return await c.danmu.getSourceConfig();
+                  }),
+                ),
+                _button(
+                  'Danmu account save',
+                  () => _run('danmu-account-save', (c) async {
+                    final config = await c.danmu.getSourceConfig();
+                    await c.danmu.saveDandanAccount(config.dandanAccount);
+                    return await c.danmu.getSourceConfig();
+                  }),
+                ),
+                _button(
+                  'Danmu preferred (official)',
+                  () => _run(
+                    'danmu-preferred',
+                    (c) => c.danmu
+                        .setDandanPreferred(officialPreferred: true)
+                        .then((_) => c.danmu.getSourceConfig()),
+                  ),
+                ),
+                _button(
+                  'Danmu account test',
+                  () => _run(
+                    'danmu-account-test',
+                    (c) => c.danmu.testDandanAccount(const DanmuAccount()),
+                  ),
+                ),
+                _button(
+                  'Fallback round-trip',
+                  () => _run('danmu-fallback-round-trip', (c) async {
+                    const name = 'sdk-demo';
+                    await c.danmu.saveFallbackServer(
+                      const DanmuFallbackServer(
+                        name: name,
+                        url: 'https://fallback.sdk-demo.invalid',
+                        enabled: false,
+                      ),
+                    );
+                    final saved = (await c.danmu.getSourceConfig())
+                        .fallbackServers
+                        .where((server) => server.name == name)
+                        .toList();
+                    for (final server in saved) {
+                      await c.danmu.deleteFallbackServer(server.id!);
+                    }
+                    return <String, Object?>{
+                      'savedIds': saved.map((server) => server.id).toList(),
+                      'remaining': (await c.danmu.getSourceConfig())
+                          .fallbackServers
+                          .length,
+                    };
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _field(_updateUrl, 'Update download URL (test)', width: 420),
+                _button(
+                  'Update stream',
+                  () => _run('update-stream', (c) async {
+                    final events = <String>[];
+                    try {
+                      await for (final event in c.server.startUpdate(
+                        downloadUrl: _updateUrl.text.trim(),
+                      )) {
+                        events.add('${event.event}: ${event.data}');
+                      }
+                    } catch (error) {
+                      events.add('error: $error');
+                    }
+                    return events;
+                  }),
                 ),
               ],
             ),

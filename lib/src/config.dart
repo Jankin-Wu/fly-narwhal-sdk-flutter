@@ -20,7 +20,7 @@ SdkMode compiledDefaultMode() {
 /// Client configuration for the FlyNarwhal server.
 ///
 /// [serverBaseUrl] is the origin of the user's own FlyNarwhal server, e.g.
-/// `http://192.168.31.73:5365`.
+/// `http://nas.local:5365`.
 class SdkConfig {
   SdkConfig({
     required String serverBaseUrl,

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../endpoints.dart';
 import '../errors.dart';
+import '../models/danmu_source.dart';
 import '../models/danmaku.dart';
 import '../models/json_utils.dart';
 import '../transport.dart';
@@ -43,6 +44,61 @@ class DanmuApi {
       ServerEndpoints.danmaku,
       query: query.toQueryParameters(),
     );
+  }
+
+  /// Reads the runtime-editable danmu source configuration.
+  Future<DanmuSourceConfig> getSourceConfig() async {
+    final data = await _transport.get(ServerEndpoints.danmuSourceConfig);
+    return DanmuSourceConfig.fromJson(readMap(data) ?? const {});
+  }
+
+  /// Upserts the single dandanplay relay.
+  Future<void> saveDandanRelay(DanmuDandanConfig config) async {
+    await _transport.post(
+      ServerEndpoints.danmuSourceConfigDandan,
+      body: config.toJson(),
+    );
+  }
+
+  /// Inserts (no id) or updates (with id) one fallback server.
+  Future<void> saveFallbackServer(DanmuFallbackServer server) async {
+    await _transport.post(
+      ServerEndpoints.danmuSourceConfigFallback,
+      body: server.toJson(),
+    );
+  }
+
+  Future<void> deleteFallbackServer(int id) async {
+    await _transport.request(
+      '${ServerEndpoints.danmuSourceConfigFallback}/$id',
+      method: 'DELETE',
+    );
+  }
+
+  /// Upserts the dandanplay open-network credentials and their enable switch.
+  Future<void> saveDandanAccount(DanmuAccount account) async {
+    await _transport.post(
+      ServerEndpoints.danmuSourceConfigDandanAccount,
+      body: account.toJson(),
+    );
+  }
+
+  /// Picks which dandan channel is tried first.
+  Future<void> setDandanPreferred({required bool officialPreferred}) async {
+    await _transport.post(
+      ServerEndpoints.danmuSourceConfigDandanPreferred,
+      body: {'official_preferred': officialPreferred},
+    );
+  }
+
+  /// Probes the official open API with [account]'s credentials (or the stored
+  /// ones when a field is blank). The signature is computed server-side.
+  Future<DanmuProbeResult> testDandanAccount(DanmuAccount account) async {
+    final data = await _transport.post(
+      ServerEndpoints.danmuSourceConfigDandanAccountTest,
+      body: account.toJson(),
+    );
+    return DanmuProbeResult.fromJson(readMap(data) ?? const {});
   }
 
   Map<String, List<Danmaku>> _parsePayload(String data) {

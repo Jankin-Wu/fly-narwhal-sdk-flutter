@@ -111,19 +111,70 @@ await client.analysis.saveSmartSkipConfig(
   config: config,
 );
 
-// 弹幕（SSE）
+// 缩略图精截图
+final task = await client.analysis.generateThumbnails(
+  ThumbnailGenerateRequest(guid: itemGuid, filePath: mediaPath),
+);
+final status = await client.analysis.thumbnailStatus(
+  guid: itemGuid,
+  filePath: mediaPath,
+);
+final jpeg = await client.analysis.thumbnailSprite(
+  guid: itemGuid,
+  index: 0,
+  generation: status.generation!,
+);
+
+// 缩略图定时扫描
+final scan = await client.analysis.getThumbnailScanConfig();
+final preview = await client.analysis.previewThumbnailCron(
+  const ThumbnailCronPreviewRequest(cron: '0 0 3 * * ?', count: 5),
+);
+await client.analysis.saveThumbnailScanConfig(
+  ThumbnailScanConfigRequest(
+    enabled: true,
+    cron: '0 0 3 * * ?',
+    dirs: <String>['/vol1/media'],
+  ),
+);
+final running = await client.analysis.triggerThumbnailScan();
+final run = await client.analysis.thumbnailScanRun(running.lastRunId!);
+final failures =
+    await client.analysis.thumbnailScanRunFailures(running.lastRunId!);
+
+// 弹幕
 final danmaku = await client.danmu.getDanmaku(query);
+
+// 弹幕源配置
+final source = await client.danmu.getSourceConfig();
+await client.danmu.saveDandanRelay(source.dandan);
+await client.danmu.saveFallbackServer(
+  const DanmuFallbackServer(
+    name: 'backup',
+    url: 'https://danmu.example',
+    enabled: true,
+  ),
+);
+await client.danmu.deleteFallbackServer(serverId);
+await client.danmu.saveDandanAccount(source.dandanAccount);
+await client.danmu.setDandanPreferred(officialPreferred: true);
+final probe = await client.danmu.testDandanAccount(source.dandanAccount);
+
+// 服务端更新（SSE）；错误事件以 FlyNarwhalException 抛出
+await for (final event in client.server.startUpdate(
+  downloadUrl: downloadUrl,
+  hash: sha256,
+)) {
+  print('${event.event}: ${event.data}');
+}
 ```
 
 未包装的 `/api/**` 接口可以用通用请求，会自动带上 Fnauth / Fnwb 签名与响应解密：
 
 ```dart
-final data = await client.server.request(
-  '/api/analysis/thumbnails/status',
-  query: {'guid': ...},
-);
+final data = await client.server.request('/api/client/me');
 
-final sprite = await client.server.requestBytes(
+final bytes = await client.server.requestBytes(
   '/api/analysis/thumbnails/sprite',
   query: {'guid': ..., 'index': 0, 'generation': 1},
 );
