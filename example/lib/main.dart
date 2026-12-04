@@ -37,9 +37,6 @@ class _DemoPageState extends State<DemoPage> {
   final _scanDir = TextEditingController(text: '/tmp/flynarwhal-sdk-demo');
   final _cron = TextEditingController(text: '0 0 3 * * ?');
   final _runId = TextEditingController();
-  final _updateUrl = TextEditingController(
-    text: 'http://127.0.0.1:1/flynarwhal-sdk-demo.bin',
-  );
   final _requestPath = TextEditingController();
   final _requestBody = TextEditingController();
 
@@ -60,7 +57,6 @@ class _DemoPageState extends State<DemoPage> {
       _scanDir,
       _cron,
       _runId,
-      _updateUrl,
       _requestPath,
       _requestBody,
     ]) {
@@ -416,31 +412,6 @@ class _DemoPageState extends State<DemoPage> {
                           .fallbackServers
                           .length,
                     };
-                  }),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _field(_updateUrl, 'Update download URL (test)', width: 420),
-                _button(
-                  'Update stream',
-                  () => _run('update-stream', (c) async {
-                    final events = <String>[];
-                    try {
-                      await for (final event in c.server.startUpdate(
-                        downloadUrl: _updateUrl.text.trim(),
-                      )) {
-                        events.add('${event.event}: ${event.data}');
-                      }
-                    } catch (error) {
-                      events.add('error: $error');
-                    }
-                    return events;
                   }),
                 ),
               ],

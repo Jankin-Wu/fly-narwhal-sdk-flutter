@@ -14,10 +14,6 @@ const _scanDir = String.fromEnvironment(
   'FLY_E2E_SCAN_DIR',
   defaultValue: '/tmp/flynarwhal-sdk-e2e-does-not-exist',
 );
-const _updateUrl = String.fromEnvironment(
-  'FLY_E2E_UPDATE_URL',
-  defaultValue: 'http://127.0.0.1:1/flynarwhal-sdk-e2e.bin',
-);
 
 /// Opt-in real-server test used by the release end-to-end run.
 ///
@@ -79,7 +75,6 @@ void main() {
     await _exerciseThumbnailScan(client);
     await _exerciseThumbnails(client);
     await _exerciseDanmuSourceConfig(client);
-    await _exerciseUpdateStream(client);
   }, skip: _enabled != '1', timeout: const Timeout(Duration(minutes: 12)));
 }
 
@@ -263,26 +258,4 @@ Future<void> _exerciseDanmuSourceConfig(FlyNarwhalClient client) async {
       await client.danmu.deleteFallbackServer(server.id!);
     }
   }
-}
-
-Future<void> _exerciseUpdateStream(FlyNarwhalClient client) async {
-  final events = <String>[];
-  Object? failure;
-  try {
-    await for (final event
-        in client.server.startUpdate(downloadUrl: _updateUrl)) {
-      events.add('${event.event}: ${event.data}');
-      // ignore: avoid_print
-      print('update-event ${event.event}: ${event.data}');
-    }
-  } catch (error) {
-    failure = error;
-    // ignore: avoid_print
-    print('update-error $error');
-  }
-  expect(events, isNotEmpty, reason: 'the SSE connection must emit first');
-  expect(events.first, startsWith('update_status:'));
-  // With a connection-refused URL the server must emit an error event rather
-  // than starting an update.
-  expect(failure, isNotNull);
 }

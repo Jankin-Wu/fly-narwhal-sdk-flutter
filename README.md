@@ -159,14 +159,6 @@ await client.danmu.deleteFallbackServer(serverId);
 await client.danmu.saveDandanAccount(source.dandanAccount);
 await client.danmu.setDandanPreferred(officialPreferred: true);
 final probe = await client.danmu.testDandanAccount(source.dandanAccount);
-
-// 服务端更新（SSE）；错误事件以 FlyNarwhalException 抛出
-await for (final event in client.server.startUpdate(
-  downloadUrl: downloadUrl,
-  hash: sha256,
-)) {
-  print('${event.event}: ${event.data}');
-}
 ```
 
 未包装的 `/api/**` 接口可以用通用请求，会自动带上 Fnauth / Fnwb 签名与响应解密：

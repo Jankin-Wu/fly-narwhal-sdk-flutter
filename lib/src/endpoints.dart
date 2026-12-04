@@ -3,7 +3,6 @@ class ServerEndpoints {
   static const version = '/api/config/version';
   static const clientActivate = '/api/client/activate';
   static const clientMe = '/api/client/me';
-  static const updateStart = '/api/config/update/start';
   static const analyze = '/api/analysis/analyze';
   static const seasonStatus = '/api/analysis/season/status';
   static const analysisStatus = '/api/analysis/status';
