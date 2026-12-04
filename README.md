@@ -169,4 +169,4 @@ flutter test --dart-define=FLY_SDK_MODE=release
 
 ## License
 
-AGPL-3.0
+MIT
