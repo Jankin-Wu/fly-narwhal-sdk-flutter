@@ -78,6 +78,37 @@ void main() {
     );
   });
 
+  test('cron validation matches the cross-language golden vectors', () {
+    final cron = vectors['cron'] as Map<String, dynamic>;
+    for (final raw in cron['cases'] as List<dynamic>) {
+      final c = raw as Map<String, dynamic>;
+      final expression = c['expression'] as String;
+      final valid = c['valid'] as bool;
+      expect(
+        CronExpression.isValid(expression),
+        valid,
+        reason: 'valid mismatch for "$expression"',
+      );
+      if (valid) {
+        final parsed = CronExpression.parse(expression);
+        expect(parsed.fields.length, c['fields']);
+        expect(
+          parsed.describe(),
+          c['description'],
+          reason: 'description mismatch for "$expression"',
+        );
+      } else {
+        final check = CronValidation.check(expression);
+        expect(check.valid, isFalse);
+        expect(check.reason, c['reason'], reason: 'reason for "$expression"');
+        expect(
+          () => CronExpression.parse(expression),
+          throwsA(isA<CronFormatException>()),
+        );
+      }
+    }
+  });
+
   test('v2 response envelope decrypts to the golden plaintext', () async {
     final response = vectors['responseDecrypt'] as Map<String, dynamic>;
     final fnk2 = vectors['fnk2'] as Map<String, dynamic>;

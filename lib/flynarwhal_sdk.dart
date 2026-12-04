@@ -15,6 +15,7 @@ export 'src/client.dart';
 export 'src/client_code.dart';
 export 'src/config.dart';
 export 'src/constants.dart' show sdkVersion;
+export 'src/cron.dart';
 export 'src/crypto.dart'
     show
         decodeBase64UrlNoPadding,
