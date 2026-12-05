@@ -171,8 +171,8 @@ class ThumbnailPreviewUnavailableException implements Exception {
 class ThumbnailPreviewService {
   ThumbnailPreviewService(
     this._source, {
-    ThumbnailPreviewConfig config = const ThumbnailPreviewConfig(),
-  }) : _config = config;
+    this._config = const ThumbnailPreviewConfig(),
+  });
 
   static const String _cacheDirectoryName = 'thumbnail_sprites';
 

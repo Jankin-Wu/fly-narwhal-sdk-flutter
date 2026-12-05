@@ -252,7 +252,7 @@ void main() {
     final blocker = Completer<Uint8List>();
     final source = FakeSource(
       statuses: [readyStatus()],
-      sheetLoader: (_, __, ___) => blocker.future,
+      sheetLoader: (_, _, _) => blocker.future,
     );
     final service = ThumbnailPreviewService(
       source,

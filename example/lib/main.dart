@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flynarwhal_sdk/flynarwhal_sdk.dart';
 
 /// Optional device-bound id, mirroring the Node demo's `FLY_INSTANCE_ID`.

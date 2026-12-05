@@ -45,15 +45,12 @@ class Transport {
     required this.config,
     required this.mode,
     required this.instanceId,
-    required Fnk2Code? code,
-    required List<int>? signKey,
-    required WhiteboxSignerLike? signer,
+    required this._code,
+    required this._signKey,
+    required this._signer,
     Uint8List? keyx,
     http.Client? client,
-  })  : _code = code,
-        _signKey = signKey,
-        _signer = signer,
-        keyx = keyx ?? sdk_crypto.randomBytes(32),
+  })  : keyx = keyx ?? sdk_crypto.randomBytes(32),
         _client = client ?? http.Client();
 
   final SdkConfig config;
