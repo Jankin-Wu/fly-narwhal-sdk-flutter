@@ -79,6 +79,24 @@ class AnalysisApi implements ThumbnailPreviewSource, AnalysisWatcherSource {
     return HardwareAccelerationInfo.fromJson(readMap(data) ?? const {});
   }
 
+  /// Server-wide GPU decode setting (server >= 2.1.0). It governs every
+  /// server ffmpeg use: analysis scans and thumbnail generation.
+  Future<GpuDecodeConfig> getGpuDecodeConfig() async {
+    final data = await _transport.get(ServerEndpoints.gpuDecodeConfig);
+    return GpuDecodeConfig.fromJson(readMap(data) ?? const {});
+  }
+
+  /// Saves the server-wide GPU decode setting and returns the stored config.
+  Future<GpuDecodeConfig> saveGpuDecodeConfig(
+    GpuDecodeConfigRequest request,
+  ) async {
+    final data = await _transport.post(
+      ServerEndpoints.gpuDecodeConfig,
+      body: request.toJson(),
+    );
+    return GpuDecodeConfig.fromJson(readMap(data) ?? const {});
+  }
+
   /// Queues sprite generation for one media file. Idempotent per guid unless
   /// [ThumbnailGenerateRequest.force] is set.
   @override

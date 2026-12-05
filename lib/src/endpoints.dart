@@ -9,6 +9,7 @@ class ServerEndpoints {
   static const segments = '/api/analysis/segments';
   static const smartSkipConfig = '/api/analysis/smart-skip-config';
   static const hardwareAcceleration = '/api/analysis/hardware-acceleration';
+  static const gpuDecodeConfig = '/api/analysis/gpu-config';
   static const thumbnailsGenerate = '/api/analysis/thumbnails/generate';
   static const thumbnailsStatus = '/api/analysis/thumbnails/status';
   static const thumbnailsSprite = '/api/analysis/thumbnails/sprite';

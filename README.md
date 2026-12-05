@@ -105,6 +105,14 @@ await client.server.me();
 await client.analysis.status(type: 'SEASON', guid: seasonGuid);
 await client.analysis.segments(episodeGuid);
 await client.analysis.hardwareAcceleration();
+await client.analysis.getGpuDecodeConfig();
+await client.analysis.saveGpuDecodeConfig(
+  const GpuDecodeConfigRequest(
+    hwAccel: 'gpu0',
+    hwAccelEnabled: true,
+    hwAccelCpuFallback: true,
+  ),
+);
 await client.analysis.getSmartSkipConfig(userGuid: userGuid);
 await client.analysis.saveSmartSkipConfig(
   userGuid: userGuid,

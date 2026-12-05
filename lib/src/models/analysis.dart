@@ -144,6 +144,17 @@ class HardwareAccelerationDevice {
       raw: json,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'vendor': vendor,
+        'discrete': discrete,
+        'available': available,
+        'methods': methods,
+        'preferredMethod': preferredMethod,
+        'reason': reason,
+      };
 }
 
 class HardwareAccelerationInfo {
@@ -169,6 +180,71 @@ class HardwareAccelerationInfo {
       raw: json,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'resolvedGpu': resolvedGpu,
+        'devices': devices.map((device) => device.toJson()).toList(),
+      };
+}
+
+/// Server-wide GPU hardware-decode setting, returned by
+/// GET/POST /api/analysis/gpu-config. One setting governs every server ffmpeg
+/// use: smart skip analysis scans and video thumbnail generation.
+class GpuDecodeConfig {
+  const GpuDecodeConfig({
+    required this.hwAccel,
+    required this.hwAccelEnabled,
+    required this.hwAccelCpuFallback,
+    required this.resolvedGpu,
+    required this.raw,
+  });
+
+  /// A detected device id such as `gpu0`, or `none` for software decoding.
+  final String hwAccel;
+  final bool hwAccelEnabled;
+  final bool hwAccelCpuFallback;
+
+  /// The GPU the stored selection resolves to (the default GPU when it is
+  /// gone or unavailable), or `none`.
+  final String resolvedGpu;
+  final Map<String, dynamic> raw;
+
+  factory GpuDecodeConfig.fromJson(Map<String, dynamic> json) {
+    return GpuDecodeConfig(
+      hwAccel: readString(json['hwAccel'], 'none'),
+      hwAccelEnabled: readBool(json['hwAccelEnabled'], true),
+      hwAccelCpuFallback: readBool(json['hwAccelCpuFallback'], true),
+      resolvedGpu: readString(json['resolvedGpu'], 'none'),
+      raw: json,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'hwAccel': hwAccel,
+        'hwAccelEnabled': hwAccelEnabled,
+        'hwAccelCpuFallback': hwAccelCpuFallback,
+        'resolvedGpu': resolvedGpu,
+      };
+}
+
+/// Editable payload for POST /api/analysis/gpu-config. The server rejects an
+/// unknown device id with a user-presentable message.
+class GpuDecodeConfigRequest {
+  const GpuDecodeConfigRequest({
+    required this.hwAccel,
+    required this.hwAccelEnabled,
+    required this.hwAccelCpuFallback,
+  });
+
+  final String hwAccel;
+  final bool hwAccelEnabled;
+  final bool hwAccelCpuFallback;
+
+  Map<String, dynamic> toJson() => {
+        'hw_accel': hwAccel,
+        'hw_accel_enabled': hwAccelEnabled,
+        'hw_accel_cpu_fallback': hwAccelCpuFallback,
+      };
 }
 
 class SmartSkipConfig {
@@ -210,9 +286,6 @@ class SmartSkipConfig {
     required this.blackFrameMinimumPercentage,
     required this.blackFrameThreshold,
     required this.animeDetection,
-    required this.hwAccel,
-    required this.hwAccelEnabled,
-    required this.hwAccelCpuFallback,
     required this.raw,
   });
 
@@ -253,9 +326,6 @@ class SmartSkipConfig {
   final int blackFrameMinimumPercentage;
   final int blackFrameThreshold;
   final bool animeDetection;
-  final String hwAccel;
-  final bool hwAccelEnabled;
-  final bool hwAccelCpuFallback;
   final Map<String, dynamic> raw;
 
   factory SmartSkipConfig.fromJson(Map<String, dynamic> json) {
@@ -311,9 +381,6 @@ class SmartSkipConfig {
           readInt(json['blackFrameMinimumPercentage'], 85),
       blackFrameThreshold: readInt(json['blackFrameThreshold'], 28),
       animeDetection: readBool(json['animeDetection']),
-      hwAccel: readString(json['hwAccel'], 'auto'),
-      hwAccelEnabled: readBool(json['hwAccelEnabled'], true),
-      hwAccelCpuFallback: readBool(json['hwAccelCpuFallback'], true),
       raw: json,
     );
   }
@@ -358,9 +425,6 @@ class SmartSkipConfig {
         'blackFrameMinimumPercentage': blackFrameMinimumPercentage,
         'blackFrameThreshold': blackFrameThreshold,
         'animeDetection': animeDetection,
-        'hwAccel': hwAccel,
-        'hwAccelEnabled': hwAccelEnabled,
-        'hwAccelCpuFallback': hwAccelCpuFallback,
       };
 }
 

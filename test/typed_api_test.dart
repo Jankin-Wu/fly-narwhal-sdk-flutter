@@ -245,6 +245,59 @@ void main() {
     client.close();
   });
 
+  test('server-wide GPU decode config read and save', () async {
+    final requests = <http.Request>[];
+    final client = await clientFor(requests, {
+      'GET ${ServerEndpoints.gpuDecodeConfig}': (request) => http.Response(
+            ok({
+              'hwAccel': 'gpu1',
+              'hwAccelEnabled': true,
+              'hwAccelCpuFallback': false,
+              'resolvedGpu': 'gpu1',
+            }),
+            200,
+          ),
+      'POST ${ServerEndpoints.gpuDecodeConfig}': (request) => http.Response(
+            ok({
+              'hwAccel': 'gpu0',
+              'hwAccelEnabled': false,
+              'hwAccelCpuFallback': true,
+              'resolvedGpu': 'gpu0',
+            }),
+            200,
+          ),
+    });
+
+    final config = await client.analysis.getGpuDecodeConfig();
+    expect(config.hwAccel, 'gpu1');
+    expect(config.hwAccelEnabled, isTrue);
+    expect(config.hwAccelCpuFallback, isFalse);
+    expect(config.resolvedGpu, 'gpu1');
+    expect(requests[0].method, 'GET');
+
+    final saved = await client.analysis.saveGpuDecodeConfig(
+      const GpuDecodeConfigRequest(
+        hwAccel: 'gpu0',
+        hwAccelEnabled: false,
+        hwAccelCpuFallback: true,
+      ),
+    );
+    expect(jsonDecode(requests[1].body), {
+      'hw_accel': 'gpu0',
+      'hw_accel_enabled': false,
+      'hw_accel_cpu_fallback': true,
+    });
+    expect(saved.hwAccel, 'gpu0');
+    expect(saved.resolvedGpu, 'gpu0');
+
+    final defaults = GpuDecodeConfig.fromJson(const <String, dynamic>{});
+    expect(defaults.hwAccel, 'none');
+    expect(defaults.hwAccelEnabled, isTrue);
+    expect(defaults.hwAccelCpuFallback, isTrue);
+    expect(defaults.resolvedGpu, 'none');
+    client.close();
+  });
+
   test('danmu source config read and every save item', () async {
     final requests = <http.Request>[];
     const response = {

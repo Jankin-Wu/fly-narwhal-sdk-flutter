@@ -3,6 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flynarwhal_sdk/flynarwhal_sdk.dart';
 
+/// Optional device-bound id, mirroring the Node demo's `FLY_INSTANCE_ID`.
+/// Pass `--dart-define=FLY_INSTANCE_ID=...` when the auth code is bound.
+const _instanceId = String.fromEnvironment('FLY_INSTANCE_ID');
+
 void main() {
   runApp(const DemoApp());
 }
@@ -39,10 +43,13 @@ class _DemoPageState extends State<DemoPage> {
   final _runId = TextEditingController();
   final _requestPath = TextEditingController();
   final _requestBody = TextEditingController();
+  final _gpuAccel = TextEditingController(text: 'none');
 
   final List<String> _log = <String>[];
   FlyNarwhalClient? _client;
   bool _busy = false;
+  bool _gpuEnabled = true;
+  bool _gpuCpuFallback = true;
 
   @override
   void dispose() {
@@ -59,6 +66,7 @@ class _DemoPageState extends State<DemoPage> {
       _runId,
       _requestPath,
       _requestBody,
+      _gpuAccel,
     ]) {
       controller.dispose();
     }
@@ -72,6 +80,7 @@ class _DemoPageState extends State<DemoPage> {
       SdkConfig(
         serverBaseUrl: _serverUrl.text.trim(),
         authCode: _authCode.text.trim(),
+        instanceId: _instanceId.isEmpty ? null : _instanceId,
       ),
     );
     _client = client;
@@ -79,6 +88,19 @@ class _DemoPageState extends State<DemoPage> {
       'client created: mode=${client.mode.name} instance=${client.instanceId}',
     );
     return client;
+  }
+
+  String _encodeResult(Object? result) {
+    try {
+      return const JsonEncoder.withIndent('  ').convert(result);
+    } catch (_) {
+      try {
+        final dynamic value = result;
+        return const JsonEncoder.withIndent('  ').convert(value.toJson());
+      } catch (_) {
+        return result.toString();
+      }
+    }
   }
 
   Future<void> _run(
@@ -93,7 +115,7 @@ class _DemoPageState extends State<DemoPage> {
       final result = await action(client);
       _append(
         '$label OK (${stopwatch.elapsedMilliseconds}ms)\n'
-        '${const JsonEncoder.withIndent('  ').convert(result)}',
+        '${_encodeResult(result)}',
       );
     } catch (error) {
       _append('$label FAILED (${stopwatch.elapsedMilliseconds}ms)\n$error');
@@ -154,7 +176,7 @@ class _DemoPageState extends State<DemoPage> {
               onPressed: _resetClient, child: const Text('Reset client')),
         ],
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -187,6 +209,61 @@ class _DemoPageState extends State<DemoPage> {
                   () => _run(
                     'hardware-acceleration',
                     (c) => c.analysis.hardwareAcceleration(),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _field(_gpuAccel, 'GPU device id', width: 220),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Checkbox(
+                      value: _gpuEnabled,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                              setState(() => _gpuEnabled = value ?? false),
+                    ),
+                    const Text('GPU decode enabled'),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Checkbox(
+                      value: _gpuCpuFallback,
+                      onChanged: _busy
+                          ? null
+                          : (value) =>
+                              setState(() => _gpuCpuFallback = value ?? false),
+                    ),
+                    const Text('CPU fallback'),
+                  ],
+                ),
+                _button(
+                  'GPU config',
+                  () => _run(
+                    'gpu-config',
+                    (c) => c.analysis.getGpuDecodeConfig(),
+                  ),
+                ),
+                _button(
+                  'GPU config save',
+                  () => _run(
+                    'gpu-config-save',
+                    (c) => c.analysis.saveGpuDecodeConfig(
+                      GpuDecodeConfigRequest(
+                        hwAccel: _gpuAccel.text.trim(),
+                        hwAccelEnabled: _gpuEnabled,
+                        hwAccelCpuFallback: _gpuCpuFallback,
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -440,7 +517,8 @@ class _DemoPageState extends State<DemoPage> {
             const SizedBox(height: 16),
             if (_busy) const LinearProgressIndicator(),
             const SizedBox(height: 8),
-            Expanded(
+            SizedBox(
+              height: 240,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(8),
