@@ -46,10 +46,7 @@ class FlyNarwhalClient {
     final signKey = code == null ? null : await code.deriveSignKey();
     final instanceId = config.instanceId?.trim().isNotEmpty == true
         ? config.instanceId!.trim()
-        : generateInstanceId(
-            os: resolveInstanceIdEnvironment().os,
-            arch: resolveInstanceIdEnvironment().arch,
-          );
+        : await _generateInstanceId(config.instanceIdClient);
 
     WhiteboxSignerLike? signer = config.whiteboxSigner;
     if (signer == null && mode == SdkMode.release) {
@@ -73,6 +70,19 @@ class FlyNarwhalClient {
       mode: mode,
       instanceId: instanceId,
       transport: transport,
+    );
+  }
+
+  static Future<String> _generateInstanceId(String? client) async {
+    final environment = resolveInstanceIdEnvironment();
+    final resolvedClient = client?.trim().isNotEmpty == true
+        ? client!.trim()
+        : await resolveHostProjectName();
+    return generateInstanceId(
+      deviceSegment: environment.deviceSegment,
+      platformSegment: environment.platformSegment,
+      machineSegment: environment.machineSegment,
+      client: resolvedClient,
     );
   }
 

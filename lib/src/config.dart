@@ -26,6 +26,7 @@ class SdkConfig {
     required String serverBaseUrl,
     this.authCode = '',
     this.instanceId,
+    this.instanceIdClient,
     this.clientVersion,
     this.mode,
     this.whiteboxPath,
@@ -43,8 +44,17 @@ class SdkConfig {
   /// Per-client FNK2 code. Required for every request.
   final String authCode;
 
-  /// `<os>-<arch>-fn-<16hex>`; generated when absent.
+  /// Full instance id, used as-is when provided. Leave unset to generate one
+  /// from the host hardware in the client's
+  /// `<device>[-<platform>][-<machine>]-<client>-<6hex>` format.
   final String? instanceId;
+
+  /// Third segment of a generated instance id: the application name.
+  ///
+  /// In the FlyNarwhal client this segment is `fn`. Host applications may
+  /// override it here; when unset or blank, the SDK resolves the host project's
+  /// application name. Ignored when [instanceId] is set.
+  final String? instanceIdClient;
 
   /// Sent as `X-Client-Version` when non-null. Leave unset to keep the server's
   /// legacy (no version gate) behavior; set it to the host app's version.

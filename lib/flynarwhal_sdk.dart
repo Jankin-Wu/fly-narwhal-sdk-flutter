@@ -37,8 +37,21 @@ export 'src/instance_id.dart'
     show
         buildInstanceId,
         generateInstanceId,
+        generateInstanceIdRandomHex,
+        normalizeChipModelSegment,
+        normalizeInstanceIdSegment,
+        parseOsReleaseId,
+        readLinuxDistributionId,
+        readLinuxMachineId,
+        readMacChipBrandString,
+        readMacModelIdentifier,
+        resolveHostEnvironment,
+        resolveHostProjectName,
+        resolveInstanceIdDeviceSegment,
         resolveInstanceIdEnvironment,
-        resolveWhiteboxTarget;
+        resolveInstanceIdPlatformSegment,
+        resolveWhiteboxTarget,
+        shortMachineId;
 export 'src/models/models.dart';
 export 'src/thumbnail_preview.dart';
 export 'src/signing.dart'
