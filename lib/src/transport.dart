@@ -12,6 +12,7 @@ import 'crypto.dart' as sdk_crypto;
 import 'errors.dart';
 import 'models/envelope.dart';
 import 'signing.dart';
+import 'whitebox_worker.dart';
 
 class ApiResponse {
   const ApiResponse({
@@ -48,10 +49,12 @@ class Transport {
     required this._code,
     required this._signKey,
     required this._signer,
+    this._signingWorker,
     Uint8List? keyx,
     http.Client? client,
-  })  : keyx = keyx ?? sdk_crypto.randomBytes(32),
-        _client = client ?? http.Client();
+  }) : _signingWorker = signingWorker,
+       keyx = keyx ?? sdk_crypto.randomBytes(32),
+       _client = client ?? http.Client();
 
   final SdkConfig config;
   final SdkMode mode;
@@ -59,11 +62,22 @@ class Transport {
   final Fnk2Code? _code;
   final List<int>? _signKey;
   final WhiteboxSignerLike? _signer;
+  final WhiteboxSigningWorker? _signingWorker;
   final http.Client _client;
+  bool _closed = false;
 
   final Uint8List keyx;
 
-  void close() => _client.close();
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _signingWorker?.close();
+    _client.close();
+  }
+
+  void _ensureOpen() {
+    if (_closed) throw StateError('Client closed');
+  }
 
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) {
     return request(path, method: 'GET', query: query);
@@ -128,6 +142,7 @@ class Transport {
       body: body,
       accept: 'text/event-stream',
     );
+    _ensureOpen();
     http.StreamedResponse response;
     try {
       response = await _client.send(request);
@@ -155,6 +170,7 @@ class Transport {
       body: body,
       accept: rawBytes ? '*/*' : 'application/json',
     );
+    _ensureOpen();
     http.StreamedResponse response;
     try {
       response = await _client.send(request).timeout(config.receiveTimeout);
@@ -203,6 +219,7 @@ class Transport {
     Object? body,
     required String accept,
   }) async {
+    _ensureOpen();
     if (!path.startsWith('/')) {
       throw FlyNarwhalException('API path must start with "/"', path: path);
     }
@@ -225,12 +242,14 @@ class Transport {
     if (bodyText != null) {
       headers['Content-Type'] = 'application/json; charset=utf-8';
     }
-    headers.addAll(await _serverHeaders(
-      path: path,
-      method: method,
-      query: query,
-      bodyText: bodyText,
-    ));
+    headers.addAll(
+      await _serverHeaders(
+        path: path,
+        method: method,
+        query: query,
+        bodyText: bodyText,
+      ),
+    );
 
     final request = http.Request(method.toUpperCase(), uri);
     request.headers.addAll(headers);
@@ -270,7 +289,8 @@ class Transport {
     };
 
     final signer = _signer;
-    if (signer != null) {
+    final worker = _signingWorker;
+    if (signer != null || worker != null) {
       final message = buildFnwbMessage(
         method: method,
         url: path,
@@ -280,7 +300,10 @@ class Transport {
         instanceId: instanceId,
         fnauthSig: fnauth.sig,
       );
-      headers['Fnwb'] = 'v=2&sig=${signer.sign(message)}';
+      final signature = worker == null
+          ? signer!.sign(message)
+          : await worker.sign(message);
+      headers['Fnwb'] = 'v=2&sig=$signature';
     }
     final clientVersion = config.clientVersion;
     if (clientVersion != null && clientVersion.isNotEmpty) {
@@ -347,10 +370,7 @@ class Transport {
     try {
       return jsonDecode(utf8.decode(bytes));
     } on FormatException {
-      throw FlyNarwhalHttpException(
-        'response is not valid JSON',
-        path: path,
-      );
+      throw FlyNarwhalHttpException('response is not valid JSON', path: path);
     }
   }
 
@@ -403,10 +423,7 @@ class Transport {
         path: path,
       );
     }
-    return ServerUnreachableException(
-      'server unreachable: $error',
-      path: path,
-    );
+    return ServerUnreachableException('server unreachable: $error', path: path);
   }
 
   /// Minimal SSE parser: accumulates `event:` / `data:` fields and dispatches
@@ -418,10 +435,7 @@ class Transport {
         in stream.transform(utf8.decoder).transform(const LineSplitter())) {
       if (line.isEmpty) {
         if (eventName != null || dataLines.isNotEmpty) {
-          yield SseEvent(
-            event: eventName,
-            data: dataLines.join('\n'),
-          );
+          yield SseEvent(event: eventName, data: dataLines.join('\n'));
         }
         eventName = null;
         dataLines.clear();

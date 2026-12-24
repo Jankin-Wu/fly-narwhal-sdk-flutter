@@ -8,7 +8,7 @@ import 'config.dart';
 import 'instance_id.dart';
 import 'thumbnail_preview.dart';
 import 'transport.dart';
-import 'whitebox.dart';
+import 'whitebox_worker.dart';
 
 /// Entry point for the FlyNarwhal SDK.
 ///
@@ -20,10 +20,10 @@ class FlyNarwhalClient {
     required this.mode,
     required this.instanceId,
     required Transport transport,
-  })  : _transport = transport,
-        server = ServerApi(transport),
-        analysis = AnalysisApi(transport),
-        danmu = DanmuApi(transport);
+  }) : _transport = transport,
+       server = ServerApi(transport),
+       analysis = AnalysisApi(transport),
+       danmu = DanmuApi(transport);
 
   final SdkConfig config;
   final SdkMode mode;
@@ -48,29 +48,32 @@ class FlyNarwhalClient {
         ? config.instanceId!.trim()
         : await _generateInstanceId(config.instanceIdClient);
 
-    WhiteboxSignerLike? signer = config.whiteboxSigner;
-    if (signer == null && mode == SdkMode.release) {
-      signer = await loadWhiteboxSigner(
-        mode: mode,
-        path: config.whiteboxPath,
-      );
-    }
+    final signer = config.whiteboxSigner;
+    final worker = signer == null && mode == SdkMode.release
+        ? await WhiteboxSigningWorker.startDefault(config.whiteboxPath)
+        : null;
 
-    final transport = Transport(
-      config: config,
-      mode: mode,
-      instanceId: instanceId,
-      code: code,
-      signKey: signKey,
-      signer: signer,
-      client: config.httpClient ?? http.Client(),
-    );
-    return FlyNarwhalClient._(
-      config: config,
-      mode: mode,
-      instanceId: instanceId,
-      transport: transport,
-    );
+    try {
+      final transport = Transport(
+        config: config,
+        mode: mode,
+        instanceId: instanceId,
+        code: code,
+        signKey: signKey,
+        signer: signer,
+        signingWorker: worker,
+        client: config.httpClient ?? http.Client(),
+      );
+      return FlyNarwhalClient._(
+        config: config,
+        mode: mode,
+        instanceId: instanceId,
+        transport: transport,
+      );
+    } catch (_) {
+      worker?.close();
+      rethrow;
+    }
   }
 
   static Future<String> _generateInstanceId(String? client) async {

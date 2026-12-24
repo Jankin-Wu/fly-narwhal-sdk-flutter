@@ -11,21 +11,27 @@ void main() {
   runApp(const DemoApp());
 }
 
+typedef ClientFactory = Future<FlyNarwhalClient> Function(SdkConfig config);
+
 class DemoApp extends StatelessWidget {
-  const DemoApp({super.key});
+  const DemoApp({super.key, this.createClient = FlyNarwhalClient.create});
+
+  final ClientFactory createClient;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'FlyNarwhal SDK Demo',
       theme: ThemeData(colorSchemeSeed: Colors.teal, useMaterial3: true),
-      home: const DemoPage(),
+      home: DemoPage(createClient: createClient),
     );
   }
 }
 
 class DemoPage extends StatefulWidget {
-  const DemoPage({super.key});
+  const DemoPage({super.key, this.createClient = FlyNarwhalClient.create});
+
+  final ClientFactory createClient;
 
   @override
   State<DemoPage> createState() => _DemoPageState();
@@ -47,12 +53,14 @@ class _DemoPageState extends State<DemoPage> {
 
   final List<String> _log = <String>[];
   FlyNarwhalClient? _client;
+  int _clientGeneration = 0;
   bool _busy = false;
   bool _gpuEnabled = true;
   bool _gpuCpuFallback = true;
 
   @override
   void dispose() {
+    _clientGeneration++;
     _client?.close();
     for (final controller in <TextEditingController>[
       _serverUrl,
@@ -76,13 +84,18 @@ class _DemoPageState extends State<DemoPage> {
   Future<FlyNarwhalClient> _ensureClient() async {
     final existing = _client;
     if (existing != null) return existing;
-    final client = await FlyNarwhalClient.create(
+    final generation = _clientGeneration;
+    final client = await widget.createClient(
       SdkConfig(
         serverBaseUrl: _serverUrl.text.trim(),
         authCode: _authCode.text.trim(),
         instanceId: _instanceId.isEmpty ? null : _instanceId,
       ),
     );
+    if (!mounted || generation != _clientGeneration) {
+      client.close();
+      throw StateError('Client creation was cancelled');
+    }
     _client = client;
     _append(
       'client created: mode=${client.mode.name} instance=${client.instanceId}',
@@ -133,6 +146,7 @@ class _DemoPageState extends State<DemoPage> {
   }
 
   void _resetClient() {
+    _clientGeneration++;
     _client?.close();
     _client = null;
     _append('client reset');
@@ -173,7 +187,9 @@ class _DemoPageState extends State<DemoPage> {
         title: Text('FlyNarwhal SDK Demo · compile mode: ${mode.name}'),
         actions: [
           TextButton(
-              onPressed: _resetClient, child: const Text('Reset client')),
+            onPressed: _resetClient,
+            child: const Text('Reset client'),
+          ),
         ],
       ),
       body: SingleChildScrollView(
@@ -194,8 +210,10 @@ class _DemoPageState extends State<DemoPage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _button('Version',
-                    () => _run('version', (c) => c.server.getVersion())),
+                _button(
+                  'Version',
+                  () => _run('version', (c) => c.server.getVersion()),
+                ),
                 _button(
                   'Activate',
                   () => _run(
@@ -228,7 +246,7 @@ class _DemoPageState extends State<DemoPage> {
                       onChanged: _busy
                           ? null
                           : (value) =>
-                              setState(() => _gpuEnabled = value ?? false),
+                                setState(() => _gpuEnabled = value ?? false),
                     ),
                     const Text('GPU decode enabled'),
                   ],
@@ -240,8 +258,9 @@ class _DemoPageState extends State<DemoPage> {
                       value: _gpuCpuFallback,
                       onChanged: _busy
                           ? null
-                          : (value) =>
-                              setState(() => _gpuCpuFallback = value ?? false),
+                          : (value) => setState(
+                              () => _gpuCpuFallback = value ?? false,
+                            ),
                     ),
                     const Text('CPU fallback'),
                   ],
@@ -377,7 +396,9 @@ class _DemoPageState extends State<DemoPage> {
                     'scan-cron-preview',
                     (c) => c.analysis.previewThumbnailCron(
                       ThumbnailCronPreviewRequest(
-                          cron: _cron.text.trim(), count: 3),
+                        cron: _cron.text.trim(),
+                        count: 3,
+                      ),
                     ),
                   ),
                 ),
@@ -428,10 +449,7 @@ class _DemoPageState extends State<DemoPage> {
               children: [
                 _button(
                   'Danmu source config',
-                  () => _run(
-                    'danmu-config',
-                    (c) => c.danmu.getSourceConfig(),
-                  ),
+                  () => _run('danmu-config', (c) => c.danmu.getSourceConfig()),
                 ),
                 _button(
                   'Danmu relay save',
@@ -528,8 +546,10 @@ class _DemoPageState extends State<DemoPage> {
                   padding: const EdgeInsets.all(12),
                   child: SelectableText(
                     _log.isEmpty ? 'No requests yet.' : _log.join('\n\n'),
-                    style:
-                        const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 12,
+                    ),
                   ),
                 ),
               ),

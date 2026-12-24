@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flynarwhal_sdk/flynarwhal_sdk.dart';
 import 'package:http/http.dart' as http;
@@ -66,6 +67,7 @@ void main() {
         instanceId: instanceId,
         mode: SdkMode.release,
         whiteboxSigner: signer,
+        whiteboxPath: '/nonexistent/injected-signer-bypasses-loading',
         httpClient: recordingClient(requests),
       ),
     );
@@ -85,6 +87,26 @@ void main() {
     );
     expect(signer.messages, <String>[expected]);
     client.close();
+  });
+
+  test('close prevents requests from reaching signing or HTTP', () async {
+    final requests = <http.Request>[];
+    final signer = FakeSigner('unused');
+    final client = await FlyNarwhalClient.create(
+      SdkConfig(
+        serverBaseUrl: 'http://127.0.0.1:9',
+        authCode: code,
+        instanceId: instanceId,
+        mode: SdkMode.release,
+        whiteboxSigner: signer,
+        httpClient: recordingClient(requests),
+      ),
+    );
+    client.close();
+    client.close();
+    await expectLater(client.server.getVersion(), throwsStateError);
+    expect(signer.messages, isEmpty);
+    expect(requests, isEmpty);
   });
 
   test('non-FlyNarwhal paths are rejected', () async {

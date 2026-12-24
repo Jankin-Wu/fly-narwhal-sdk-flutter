@@ -21,9 +21,36 @@ jobs:
         run: flutter test --dart-define=FLY_SDK_MODE=dev
       - name: Release tests
         run: flutter test --dart-define=FLY_SDK_MODE=release
-      - name: Demo
+      - name: Demo dependencies and analysis
         working-directory: example
         run: |
           flutter pub get
           flutter analyze
-          flutter test
+      - name: Demo dev tests
+        working-directory: example
+        run: flutter test --dart-define=FLY_SDK_MODE=dev
+      - name: Demo release tests
+        working-directory: example
+        run: flutter test --dart-define=FLY_SDK_MODE=release
+
+  native-smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Release signer and lifecycle tests
+        run: flutter test test/whitebox_release_test.dart test/whitebox_worker_test.dart --dart-define=FLY_SDK_MODE=release
+      - name: Example dependencies
+        working-directory: example
+        run: flutter pub get
+      - name: Example release signer test
+        working-directory: example
+        run: flutter test test/release_whitebox_test.dart --dart-define=FLY_SDK_MODE=release
