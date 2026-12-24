@@ -52,8 +52,7 @@ class Transport {
     this._signingWorker,
     Uint8List? keyx,
     http.Client? client,
-  }) : _signingWorker = signingWorker,
-       keyx = keyx ?? sdk_crypto.randomBytes(32),
+  }) : keyx = keyx ?? sdk_crypto.randomBytes(32),
        _client = client ?? http.Client();
 
   final SdkConfig config;

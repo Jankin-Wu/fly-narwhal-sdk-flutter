@@ -34,23 +34,88 @@ jobs:
         run: flutter test --dart-define=FLY_SDK_MODE=release
 
   native-smoke:
+    name: Native ${{ matrix.target }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+        include:
+          - runner: macos-15
+            target: darwin-arm64
+          - runner: macos-15-intel
+            target: darwin-x64
+          - runner: windows-latest
+            target: windows-x64
+          - runner: windows-11-arm
+            target: windows-arm64
+          - runner: ubuntu-24.04
+            target: linux-x64
+          - runner: ubuntu-24.04-arm
+            target: linux-arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
+
+      # subosito/flutter-action cannot resolve a stable arm64 Linux host SDK,
+      # so use a pinned Flutter checkout there.
+      - name: Set up Flutter (Linux ARM64, pinned checkout)
+        if: matrix.target == 'linux-arm64'
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter_pin_version='3.50.2'
+          git clone --depth 1 --branch "$flutter_pin_version" \
+            https://github.com/flutter/flutter.git "$HOME/flutter-pinned"
+          echo "$HOME/flutter-pinned/bin" >> "$GITHUB_PATH"
+          echo "FLUTTER_ROOT=$HOME/flutter-pinned" >> "$GITHUB_ENV"
+          "$HOME/flutter-pinned/bin/flutter" --version
+          "$HOME/flutter-pinned/bin/dart" --version
+
+      # Flutter has no prebuilt windows-arm64 host SDK, so install the
+      # framework from git and seed the cache with the matching arm64 Dart SDK.
+      - name: Set up Flutter (Windows ARM64, pinned checkout + arm64 Dart)
+        if: matrix.target == 'windows-arm64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $flutterPinVersion = '3.50.2'
+          $dartPinVersion = '3.14.2'
+          $flutterRoot = Join-Path $env:USERPROFILE 'flutter-pinned'
+          $dartSdkDir = Join-Path $flutterRoot 'bin/cache/dart-sdk'
+          $dartExtractDir = Join-Path $env:RUNNER_TEMP 'dart-sdk-extract'
+
+          git clone --depth 1 --branch $flutterPinVersion `
+            https://github.com/flutter/flutter.git $flutterRoot
+
+          New-Item -ItemType Directory -Force -Path $dartSdkDir | Out-Null
+          $dartZip = Join-Path $env:RUNNER_TEMP 'dartsdk-windows-arm64-release.zip'
+          Invoke-WebRequest -Uri "https://storage.googleapis.com/dart-archive/channels/stable/release/$dartPinVersion/sdk/dartsdk-windows-arm64-release.zip" -OutFile $dartZip
+          if (Test-Path $dartExtractDir) { Remove-Item -Recurse -Force $dartExtractDir }
+          Expand-Archive -Path $dartZip -DestinationPath $dartExtractDir -Force
+          Get-ChildItem -Path (Join-Path $dartExtractDir 'dart-sdk') | Move-Item -Destination $dartSdkDir -Force
+
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterRoot 'bin')
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $dartSdkDir 'bin')
+          Add-Content -Path $env:GITHUB_ENV -Value "FLUTTER_ROOT=$flutterRoot"
+
+          & (Join-Path $flutterRoot 'bin/flutter.bat') --version
+          & (Join-Path $dartSdkDir 'bin/dart.exe') --version
+
       - uses: subosito/flutter-action@v2
+        if: matrix.target != 'linux-arm64' && matrix.target != 'windows-arm64'
         with:
           channel: stable
           cache: true
-      - run: flutter pub get
+
+      - name: SDK dependencies
+        run: flutter pub get
+
       - name: Release signer and lifecycle tests
         run: flutter test test/whitebox_release_test.dart test/whitebox_worker_test.dart --dart-define=FLY_SDK_MODE=release
+
       - name: Example dependencies
         working-directory: example
         run: flutter pub get
+
       - name: Example release signer test
         working-directory: example
         run: flutter test test/release_whitebox_test.dart --dart-define=FLY_SDK_MODE=release
